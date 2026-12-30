@@ -1,0 +1,40 @@
+// The only file that knows the API: its addresses, its field names, and how it says no.
+
+export type Expense = { payer: string; cents: number; sharedBy: string[] }
+export type Payment = { from: string; to: string; cents: number }
+{%- if database == 'none' %}
+
+/** The payments after which everybody has paid their share. */
+export async function settle(expenses: Expense[]): Promise<Payment[]> {
+  const answer = await fetch('/api/settle', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(expenses.map(({ payer, cents, sharedBy }) => ({ payer, cents, shared_by: sharedBy }))),
+  })
+  if (!answer.ok) throw new Error(await answer.text())
+  return answer.json()
+}
+{%- else %}
+/** What a group of friends paid, and the payments after which everybody has paid their share. */
+export type Group = { expenses: Expense[]; payments: Payment[] }
+
+/** The group with this name. One that nobody added to yet is empty. */
+export const load = (group: string) => ask(`/api/groups/${encodeURIComponent(group)}`)
+
+/** Adds an expense, and gives the group as it is then. */
+export const add = (group: string, { payer, cents, sharedBy }: Expense) =>
+  ask(`/api/groups/${encodeURIComponent(group)}/expenses`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ payer, cents, shared_by: sharedBy }),
+  })
+
+type Answer = { expenses: { payer: string; cents: number; shared_by: string[] }[]; payments: Payment[] }
+
+async function ask(address: string, request?: RequestInit): Promise<Group> {
+  const answer = await fetch(address, request)
+  if (!answer.ok) throw new Error(await answer.text())
+  const { expenses, payments }: Answer = await answer.json()
+  return { payments, expenses: expenses.map(({ payer, cents, shared_by }) => ({ payer, cents, sharedBy: shared_by })) }
+}
+{%- endif %}

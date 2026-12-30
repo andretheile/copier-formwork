@@ -1,0 +1,85 @@
+//! What friends paid, group by group, kept in a database. No other crate knows which one it is, its SQL or its tables.
+
+use std::fmt;
+{%- if database == 'sqlite' %}
+use std::str::FromStr as _;
+{%- endif %}
+use std::time::Duration;
+
+use settle::Expense;
+{%- if database == 'sqlite' %}
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
+{%- else %}
+use sqlx::postgres::{PgPool, PgPoolOptions};
+{%- endif %}
+use sqlx::types::Json;
+
+/// The expenses of all groups. A clone has the same ones.
+#[derive(Clone, Debug)]
+pub struct Storage({% if database == 'sqlite' %}SqlitePool{% else %}PgPool{% endif %});
+
+/// The database did not do what it was asked. The reason is for the log, not for whoever uses the product.
+#[derive(Debug)]
+pub struct Error(sqlx::Error);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            sqlx::Error::PoolTimedOut => f.write_str("the database does not answer"),
+            reason => write!(f, "the database failed: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// How long a call waits for a database that does not answer.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+impl Storage {
+{%- if database == 'sqlite' %}
+    /// Opens the database at `url`, such as `sqlite:app.db`, and brings its tables up to date. A file that is missing is made.
+    pub async fn open(url: &str) -> Result<Self, Error> {
+        let options = SqliteConnectOptions::from_str(url).map_err(Error)?.create_if_missing(true);
+        // Whoever reads does not wait for the one who writes. What does not fit stays in memory: the image has no folder for it.
+        let options = options.journal_mode(SqliteJournalMode::Wal).pragma("temp_store", "memory");
+        let pool = SqlitePoolOptions::new().acquire_timeout(PATIENCE).connect_with(options).await.map_err(Error)?;
+{%- else %}
+    /// Opens the database at `url`, such as `postgres://user:password@host/name`, and brings its tables up to date.
+    pub async fn open(url: &str) -> Result<Self, Error> {
+        let pool = PgPoolOptions::new().acquire_timeout(PATIENCE).connect(url).await.map_err(Error)?;
+{%- endif %}
+        sqlx::migrate!().run(&pool).await.map_err(|error| Error(error.into()))?;
+        Ok(Self(pool))
+    }
+
+    /// Adds an expense to a group. The first one makes the group.
+    pub async fn add(&self, group: &str, expense: &Expense) -> Result<(), Error> {
+        let Expense { payer, cents, shared_by } = expense;
+        let query = "INSERT INTO expense (group_name, payer, cents, shared_by) VALUES ($1, $2, $3, $4)";
+        sqlx::query(query).bind(group).bind(payer).bind(i64::from(*cents)).bind(Json(shared_by)).execute(&self.0).await.map_err(Error)?;
+        Ok(())
+    }
+
+    /// What a group paid, the first expense first. A group that nobody knows has paid nothing.
+    pub async fn expenses(&self, group: &str) -> Result<Vec<Expense>, Error> {
+        let query = "SELECT payer, cents, shared_by FROM expense WHERE group_name = $1 ORDER BY id";
+        let rows: Vec<Row> = sqlx::query_as(query).bind(group).fetch_all(&self.0).await.map_err(Error)?;
+        Ok(rows.into_iter().map(|Row { payer, cents, shared_by }| Expense { payer, cents, shared_by }).collect())
+    }
+
+    /// Whether the database answers now.
+    pub async fn is_ready(&self) -> bool {
+        sqlx::query("SELECT id FROM expense LIMIT 1").fetch_optional(&self.0).await.is_ok()
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    payer: String,
+    // No database has a type for whole numbers without a sign.
+    #[sqlx(try_from = "i64")]
+    cents: u32,
+    #[sqlx(json)]
+    shared_by: Vec<String>,
+}

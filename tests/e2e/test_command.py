@@ -17,7 +17,7 @@ from copier_formwork.server import generate_project, next_steps
 
 README = (template_root() / "README.md").read_text(encoding="utf-8")
 QUESTIONS = yaml.safe_load((template_root() / "copier.yml").read_text(encoding="utf-8"))
-ROWS = re.findall(r"^\| `(\w+)` \| (.+) \| `([\w-]+)` \|$", README, re.M)
+ROWS = re.findall(r"^\| `(\w+)` \| (.+) \| (`[\w-]+`.*) \|$", README, re.M)
 
 
 def test_an_agent_follows_the_readme_and_gets_a_project_that_holds(tmp_path: Path) -> None:
@@ -45,7 +45,7 @@ def test_the_readme_names_the_answers_that_copier_takes(
     choices = question.get("choices", {}).values()
     taken = {choice["value"] if isinstance(choice, dict) else choice for choice in choices}
     assert set(re.findall(r"`(\w+)`", answers)) == taken
-    assert default in question["default"]
+    assert all(word in question["default"] for word in re.findall(r"`([\w-]+)`", default))
 
 
 def test_the_readme_leaves_out_only_what_it_says() -> None:

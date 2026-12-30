@@ -16,7 +16,9 @@ from projects import run_steps
 from copier_formwork.paths import template_root
 
 
-@pytest.mark.parametrize(("language", "kind"), [("Rust", "Command"), ("Python", "AI agent")])
+@pytest.mark.parametrize(
+    ("language", "kind"), [("Rust", "Service"), ("Rust", "Command"), ("Python", "AI agent")]
+)
 def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     language: str, kind: str, page: Page, wizard: str, tmp_path: Path
 ) -> None:
@@ -30,10 +32,12 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     page.get_by_label("Folder").fill(str(tmp_path / "used"))
     # Rust is chosen from the start, and an answer that only one language has goes with it.
     expect(page.get_by_role("radio", name="Rust", exact=True)).to_be_checked()
+    expect(page.get_by_role("radio", name="SQLite")).to_be_checked()
     if language == "Python":
         choose("Command")
         choose("Python")
         expect(page.get_by_role("radio", name="Service")).to_be_checked()
+        expect(page.get_by_role("radio", name="Postgres")).to_be_checked()
         choose("Rust and C++")
         choose("No evals")
     choose(kind)

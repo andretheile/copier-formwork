@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from copier import run_update
+from projects import VARIANTS, docker_runs, run
 
 from copier_formwork import server
 from copier_formwork.paths import REPOSITORY, template_commit, template_root
@@ -96,6 +97,50 @@ def test_a_python_project_that_has_grown_gets_a_part_in_rust(
     command = ["uv", "run", "python", "-c", program]
     done = subprocess.run(command, cwd=project, env=env, check=True, capture_output=True, text=True)
     assert done.stdout == "Ada\n"
+
+
+# What a project adds to its storage by itself.
+COUNT = """    /// How many expenses a group has.
+    pub async fn count(&self, group: &str) -> Result<i64, Error> {
+        let query = "SELECT count(*) FROM expense WHERE group_name = $1";
+        sqlx::query_scalar(query).bind(group).fetch_one(&self.0).await.map_err(Error)
+    }
+
+"""
+COUNTED = """
+#[tokio::test]
+async fn expenses_are_counted() {
+    let storage = storage().await;
+    storage.add("counted", &paid("Ada", 100)).await.unwrap();
+    assert_eq!(storage.count("counted").await.unwrap(), 1);
+}
+"""
+
+
+def test_a_service_that_has_grown_moves_to_another_database(template: Path, tmp_path: Path) -> None:
+    """Without a change to what the project has written itself."""
+    if not docker_runs():
+        pytest.skip("Docker is not running")
+    answers = {**VARIANTS["rust-sqlite"], "project_name": "demo", "frontend": "none"}
+    project = server.generate_project(tmp_path / "demo", answers)
+    storage = project / "crates" / "storage"
+    library, tests = storage / "src" / "lib.rs", storage / "tests" / "storage.rs"
+    text = library.read_text(encoding="utf-8")
+    last = "    /// Whether the database answers now.\n"
+    assert last in text
+    library.write_text(text.replace(last, COUNT + last), encoding="utf-8")
+    tests.write_text(tests.read_text(encoding="utf-8") + COUNTED, encoding="utf-8")
+    note = storage / "migrations" / "0002_note.sql"
+    note.write_text("CREATE TABLE note (text TEXT NOT NULL);\n", encoding="utf-8")
+    run(project, "just", "lint")
+    _git(project, "init", "-q")
+    _commit_all(project)
+
+    run_update(project, data={"database": "postgres"}, defaults=True, overwrite=True, quiet=True)
+
+    assert "PgPool" in library.read_text(encoding="utf-8")
+    for recipe in ("lint", "docs", "test", "e2e"):
+        run(project, "just", recipe)
 
 
 def test_an_update_to_the_chapters_says_where_your_own_words_are(

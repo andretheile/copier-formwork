@@ -4,8 +4,44 @@ services:
     build: .
     ports:
       - "${PORT:-8000}:8000"
+{%- if database == 'sqlite' %}
+    volumes:
+      - data:/data
+{%- elif database == 'postgres' %}
+    environment:
+      DATABASE_URL: postgres://app:${DB_PASSWORD:-app}@db/app
+    depends_on:
+      db:
+        condition: service_healthy
+{%- endif %}
     read_only: true
     restart: unless-stopped
+{%- if database == 'sqlite' %}
+
+volumes:
+  data:
+{%- elif database == 'postgres' %}
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Over the network: while it sets itself up for the first time, it answers only inside the container.
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "app"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+{%- endif %}
 {%- else -%}
 services:
   api:

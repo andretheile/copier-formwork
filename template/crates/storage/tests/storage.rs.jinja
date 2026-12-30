@@ -1,0 +1,50 @@
+//! What the end-to-end test does not show: that groups stay apart, and what happens without a database.
+
+use settle::Expense;
+use storage::Storage;
+{%- if database == 'sqlite' %}
+
+/// A new database for each test, in memory.
+async fn storage() -> Storage {
+    Storage::open("sqlite::memory:").await.unwrap()
+}
+{%- else %}
+
+/// The database that `just test` started. All tests share it, so each one has groups of its own.
+async fn storage() -> Storage {
+    let url = std::env::var("DATABASE_URL").expect("`just test` starts a database and says where it is");
+    Storage::open(&url).await.unwrap()
+}
+{%- endif %}
+
+fn paid(payer: &str, cents: u32) -> Expense {
+    Expense { payer: payer.to_owned(), cents, shared_by: vec!["Ada".to_owned(), "Zoë, \"Zo\"".to_owned()] }
+}
+
+#[tokio::test]
+async fn an_expense_comes_back_as_it_was() {
+    let storage = storage().await;
+    storage.add("exact", &paid("Ada", u32::MAX)).await.unwrap();
+    storage.add("exact", &paid("Ben", 0)).await.unwrap();
+    assert_eq!(storage.expenses("exact").await.unwrap(), [paid("Ada", u32::MAX), paid("Ben", 0)]);
+}
+
+#[tokio::test]
+async fn a_group_has_only_what_was_added_to_it() {
+    let storage = storage().await;
+    storage.add("hikers", &paid("Ada", 100)).await.unwrap();
+    storage.add("cooks", &paid("Ben", 200)).await.unwrap();
+    assert_eq!(storage.expenses("hikers").await.unwrap(), [paid("Ada", 100)]);
+    assert_eq!(storage.expenses("nobody").await.unwrap(), []);
+}
+
+#[tokio::test]
+async fn a_database_that_is_out_of_reach_is_an_error() {
+{%- if database == 'sqlite' %}
+    let error = Storage::open("sqlite:no such folder/test.db").await.unwrap_err().to_string();
+    assert!(error.starts_with("the database failed: "), "{error}");
+{%- else %}
+    let error = Storage::open("postgres://app@127.0.0.1:1/app").await.unwrap_err().to_string();
+    assert_eq!(error, "the database does not answer");
+{%- endif %}
+}

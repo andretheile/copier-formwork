@@ -5,7 +5,7 @@
 {{ description }}
 
 {% if language == 'rust' -%}
-So far it has one capability, the example that came with the template: it works out who pays whom, so that shared expenses are even.
+So far it has one capability, the example that came with the template: it {% if database != 'none' %}keeps what friends paid, and {% endif %}works out who pays whom, so that shared expenses are even.
 {%- else -%}
 {% if native == 'none' %}So far it has one capability, the example that came with the template: it greets by name.{% else %}So far it has the examples that came with the template: it greets by name{% if native == 'both' %}, finds the known name that somebody meant,{% elif native == 'rust' %} and finds the known name that somebody meant{% endif %}{% if native in ['cpp', 'both'] %} and measures the ground that outlines cover together{% endif %}.{% endif %}
 {%- endif %}

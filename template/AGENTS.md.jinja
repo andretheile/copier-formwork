@@ -5,7 +5,7 @@ This file is the map for coding agents: Codex, Grok Build, Antigravity, GitHub C
 ## Commands
 
 {% if language == 'rust' -%}
-- `just check` — format, lint, all tests: the one gate, here and in CI. A new check becomes part of it
+- `just check` — format, lint, all tests: the one gate, here and in CI. A new check becomes part of it{% if database == 'postgres' %}. Its tests start a Postgres of their own, so Docker must run{% endif %}
 - `just e2e` — the end-to-end tests{% if frontend == 'vite' %}. They need Node and, once, `just browser`. What a failed one saw is in `e2e/test-results/`{% endif %}
 - `just test` — Cargo's tests alone, for a quick answer while you work
 - `just fmt` — format
@@ -65,10 +65,14 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 - Define errors out of existence where you can: an answer for every input is better than a case for each caller to handle.
 - Do not ask for a setting that the module can work out itself.
 {% if language == 'rust' -%}
+{% if kind == 'service' -%}
+- Whether a call waits is part of an interface: to change it later is to change every caller. What waits for a database, the network or a file is `async` from the start, whatever is behind it today. What only computes is not.
+{% endif -%}
+- Threads are no part of an interface. A module that computes for long may use several of them inside, for example with `rayon`, and no caller notices.{% if kind == 'service' %} In the server such a call goes through `tokio::task::spawn_blocking`, or other requests wait for it.{% endif %}
 - Do not allow a lint, or make something `pub`, only to get past the compiler. It says that something crosses a border.
 - Keep each rule, format and limit in one module. Extend a module before you add one. A new crate needs a small interface of its own, or a dependency that no other crate may have.
 {%- if kind != 'package' %}
-- The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.
+- The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% if database != 'none' %} or the database{% endif %}{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.
 {%- endif %}
 
 {% else -%}
@@ -82,13 +86,16 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 
 {% endif -%}
 {% if language == 'rust' -%}
-`crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.
+`crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.{% if database != 'none' %} `crates/storage` stays, with your tables in place of the expenses.{% endif %}
 
 ## Layout
 
 - `crates/` — one folder for each module. The compiler lets a crate use only what its `Cargo.toml` names
 {%- if kind == 'service' %}
 - `crates/server/` — the program: settings, {% if frontend == 'vite' %}the API in `src/api.rs`, and the files of the page{% else %}and the API in `src/api.rs`{% endif %}. The only crate that knows HTTP
+{%- if database != 'none' %}
+- `crates/storage/` — what is stored. The only crate that knows the database. Its methods say what the product does, such as `add`, and no SQL, row or type of the driver gets out: so a switch to another database stays in this crate
+{%- endif %}
 {%- elif kind == 'cli' %}
 - `crates/cli/` — the program: reads what it is given, prints, and ends with a code that says how it went
 {%- endif %}
@@ -157,7 +164,12 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% elif kind == 'service' -%}
 - New capability → its end-to-end test, then `domain/<name>.py` and `adapters/http/<name>.py`, with its router in `adapters/http/router.py`{% if frontend == 'vite' %} and a function in `frontend/src/api.ts`{% endif %}
 {% endif -%}
-{% if database == 'postgres' -%}
+{% if language == 'rust' and database != 'none' -%}
+- What is stored, or its shape → a new file in `crates/storage/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is
+- Another database → only when chapter 8 has a reason for it, and the human agrees
+{% elif language == 'rust' and kind == 'service' -%}
+- Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a crate for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
+{% elif database == 'postgres' -%}
 - What is stored, or its shape → `adapters/postgres/`, and chapter 8 of `docs/architecture/`
 {% endif -%}
 {% if kind != 'package' and language == 'python' -%}

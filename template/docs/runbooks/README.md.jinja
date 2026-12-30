@@ -10,7 +10,9 @@ How to run, deploy, and recover. Not architecture.
 {% endif %}just check
 ```
 
-You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.
+You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %}
+
+The tests start a Postgres of their own, so Docker must run.{% endif %}
 {% if kind == 'service' %}
 ## Run
 
@@ -28,11 +30,58 @@ just run
 | `HOST` | `127.0.0.1` | The address it listens on. The image sets `0.0.0.0` |
 | `PORT` | `8000` | The port. `0` takes any free one, and the program prints which |
 | `WEB_DIR` | none | The folder of the built page. Without it there is only the API |
+{%- if database == 'sqlite' %}
+| `DATABASE_URL` | It does not start | Where the SQLite file is. `just run` takes `{{ project_name }}.db` in this folder, and the image `/data/{{ project_name }}.db` |
+{%- elif database == 'postgres' %}
+| `DATABASE_URL` | It does not start | Where Postgres is. `just run` and Compose take the one in Docker |
+{%- endif %}
 
 ## Image
 
 `just up` builds and starts it, with `PORT` as its port on this computer. It asks itself whether it is well (`docker ps` shows the answer) and ends cleanly on `SIGTERM`.
-{% endif %}
+{%- if database == 'postgres' %}
+
+`DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
+{%- endif %}
+{%- if database != 'none' %}
+
+## Back up and restore
+
+{% if database == 'sqlite' -%}
+A copy is whole only while nobody writes, so the program stops for a moment:
+
+```bash
+docker compose stop app
+docker compose cp app:/data/. - > backup.tar
+docker compose start app
+```
+
+To go back to it. This deletes what is stored now:
+
+```bash
+docker compose down --volumes
+docker compose up --no-start
+docker compose cp - app:/data < backup.tar
+docker compose up --detach
+```
+{%- else -%}
+The program can go on meanwhile:
+
+```bash
+docker compose exec -T db pg_dump --username app app > backup.sql
+```
+
+To go back to it. This deletes what is stored now:
+
+```bash
+docker compose down --volumes
+docker compose up --wait db
+docker compose exec -T db psql --username app --quiet --single-transaction --set ON_ERROR_STOP=1 app < backup.sql
+docker compose up --detach
+```
+{%- endif %}
+{%- endif %}
+{%- endif %}
 {%- else -%}
 ```bash
 uv sync --extra dev

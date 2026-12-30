@@ -169,17 +169,20 @@
         </div>
       </div>
 
-      <div class="row" role="radiogroup" aria-labelledby="title-database" aria-describedby="help-database" data-if="language=python kind=service">
+      <div class="row" role="radiogroup" aria-labelledby="title-database" aria-describedby="help-database" data-if="kind=service">
         <span class="title" id="title-database">Database</span>
         <div class="choices">
-          <label><input type="radio" name="database" value="postgres" checked />Postgres</label>
+          <label data-if="language=rust"><input type="radio" name="database" value="sqlite" checked />SQLite</label>
+          <label><input type="radio" name="database" value="postgres" />Postgres</label>
           <label><input type="radio" name="database" value="none" />No database</label>
         </div>
         <div class="help" id="help-database">
           <h2>Database</h2>
           <dl>
+            <dt data-if="language=rust">SQLite</dt>
+            <dd data-if="language=rust">One file, and nothing else to run. Enough while one program on one machine writes. You can switch to Postgres later.</dd>
             <dt>Postgres</dt>
-            <dd>Runs in Docker beside the service, which is the only one that talks to it.</dd>
+            <dd>A server of its own, in Docker. Worth it when several programs write, or when the machine does not keep its files.</dd>
             <dt>No database</dt>
             <dd>The service stores nothing.</dd>
           </dl>
@@ -284,12 +287,13 @@
     const { project_name: projectName, destination: folder } = form.elements;
 
     function showWhatFits() {
-      const chosen = form.querySelector("[name=kind]:checked").closest("[data-if]");
-      if (chosen && !fits(chosen)) form.elements.kind.value = "service";
-      for (const element of form.querySelectorAll("[data-if]")) {
-        element.hidden = !fits(element);
-        for (const input of element.querySelectorAll("input")) input.disabled = element.hidden;
+      // A chosen answer that only the other language has gives way to the first one that fits.
+      for (const { parentElement: chosen } of form.querySelectorAll("label[data-if] > :checked")) {
+        const answers = [...chosen.parentElement.children];
+        if (!fits(chosen)) answers.find((answer) => !answer.dataset.if || fits(answer)).control.checked = true;
       }
+      for (const element of form.querySelectorAll("[data-if]")) element.hidden = !fits(element);
+      for (const input of form.querySelectorAll("input")) input.disabled = input.closest("[hidden]") !== null;
     }
 
     function fits(element) {

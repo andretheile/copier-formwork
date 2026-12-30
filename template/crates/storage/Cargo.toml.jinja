@@ -1,0 +1,24 @@
+[package]
+name = "storage"
+description = "What friends paid, kept in {% if database == 'sqlite' %}SQLite{% else %}Postgres{% endif %}"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+settle.workspace = true
+
+[dependencies.sqlx]
+version = "0.9"
+default-features = false
+{%- if database == 'sqlite' %}
+features = ["json", "macros", "migrate", "runtime-tokio", "sqlite-bundled"]
+{%- else %}
+features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-ring-webpki"]
+{%- endif %}
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

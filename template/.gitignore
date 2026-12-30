@@ -13,6 +13,8 @@ htmlcov/
 target/
 node_modules/
 /web/dist/
+/*.db
+/*.db-*
 .env
 .env.*
 !.env.example

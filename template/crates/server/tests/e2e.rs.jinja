@@ -5,6 +5,9 @@ use std::io::{BufRead as _, BufReader};
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{Value, json};
+{%- if database == 'sqlite' %}
+use tempfile::TempDir;
+{%- endif %}
 
 struct Service {
     address: String,
@@ -12,12 +15,21 @@ struct Service {
 }
 
 impl Service {
-    /// The one at `E2E_BASE_URL`, or else a new one that ends with the test.
-    fn start() -> Self {
+    /// The one at `E2E_BASE_URL`, or else a new one that ends with the {% if database == 'none' %}test{% else %}value{% endif %}.
+{%- if database == 'postgres' %} It finds its database in
+    /// `DATABASE_URL`, which `just e2e` sets.
+{%- endif %}
+    fn start({% if database == 'sqlite' %}folder: &TempDir{% endif %}) -> Self {
         if let Ok(address) = env::var("E2E_BASE_URL") {
             return Self { address, program: None };
         }
+{%- if database == 'sqlite' %}
+        let database = format!("sqlite:{}", folder.path().join("e2e.db").display());
+        let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}"));
+        let mut program = program.env("PORT", "0").env("DATABASE_URL", database).stdout(Stdio::piped()).spawn().unwrap();
+{%- else %}
         let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")).env("PORT", "0").stdout(Stdio::piped()).spawn().unwrap();
+{%- endif %}
         let mut line = String::new();
         BufReader::new(program.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let address = line.trim().strip_prefix("listening on ").expect("the program says where it listens").to_owned();
@@ -34,6 +46,7 @@ impl Drop for Service {
     }
 }
 
+{% if database == 'none' -%}
 #[test]
 fn friends_send_what_they_paid_and_learn_who_pays_whom() {
     let service = Service::start();
@@ -47,3 +60,31 @@ fn friends_send_what_they_paid_and_learn_who_pays_whom() {
     let payments: Value = answer.body_mut().read_json().unwrap();
     assert_eq!(payments, json!([{ "from": "Cy", "to": "Ada", "cents": 1000 }, { "from": "Ben", "to": "Ada", "cents": 499 }]));
 }
+{%- else -%}
+#[test]
+fn friends_write_down_what_they_paid_and_learn_who_pays_whom() {
+{%- if database == 'sqlite' %}
+    let folder = TempDir::new().unwrap();
+    let service = Service::start(&folder);
+{%- else %}
+    let service = Service::start();
+{%- endif %}
+    let group = format!("/api/groups/trip-{}", std::process::id());
+    let paid = json!([
+        { "payer": "Ada", "cents": 3000, "shared_by": ["Ada", "Ben", "Cy"] },
+        { "payer": "Ben", "cents": 1001, "shared_by": ["Ada", "Ben"] },
+    ]);
+    for expense in paid.as_array().unwrap() {
+        ureq::post(format!("{}{group}/expenses", service.address)).send_json(expense).unwrap();
+    }
+
+    // It is all there after a restart too.
+    drop(service);
+    let service = Service::start({% if database == 'sqlite' %}&folder{% endif %});
+    let mut answer = ureq::get(format!("{}{group}", service.address)).call().unwrap();
+
+    let payments = json!([{ "from": "Cy", "to": "Ada", "cents": 1000 }, { "from": "Ben", "to": "Ada", "cents": 499 }]);
+    let group: Value = answer.body_mut().read_json().unwrap();
+    assert_eq!(group, json!({ "expenses": paid, "payments": payments }));
+}
+{%- endif %}

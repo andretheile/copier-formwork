@@ -1,0 +1,36 @@
+# 8. Concepts
+
+What holds for all parts.
+
+## Data
+
+`crates/storage` keeps it in {% if database == 'sqlite' %}SQLite, which is one file{% else %}Postgres{% endif %}. No other part knows that.
+
+| Table | What a line is | Good to know |
+|---|---|---|
+| `expense` | What one person paid for several, in one group | A group is no more than a name, and begins with its first expense. `shared_by` is a list of names, in JSON |
+
+Nobody signs in. Whoever knows the name of a group sees what it paid and can add to it{% if frontend == 'vite' %}, so the page makes up a name that nobody can guess, and has it in its address{% endif %}.
+
+A change to the tables is a new file in `crates/storage/migrations/`, with the next number. When the program starts, it runs the ones that this database has not seen. One that has run stays as it is: with a changed one the program does not start.
+
+## Which database
+
+{% if database == 'sqlite' -%}
+SQLite is enough while one program on one machine writes: there is nothing else to run, to update or to protect. Postgres is worth a server of its own as soon as one of these is true:
+{%- else -%}
+Postgres is worth a server of its own while one of these is true. Without any of them SQLite is enough, and there is nothing else to run, to update or to protect:
+{%- endif %}
+
+- More than one server has to write, for example so that one of them may fail.
+- The machine does not keep its files, as on many cloud platforms.
+- Other programs need the same data.
+- You need something that only Postgres has.
+
+The rest of the program does not notice which one it is, so the switch is one command. It changes `crates/storage` and what runs around it:
+
+```bash
+uvx copier update --data database={% if database == 'sqlite' %}postgres{% else %}sqlite{% endif %}
+```
+
+Tables of your own need their SQL looked through after it. What is already stored does not move by itself.

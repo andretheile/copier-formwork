@@ -17,12 +17,20 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 RUN cargo build --release --locked --package server
+{%- if database == 'sqlite' %}
+RUN mkdir /data
+{%- endif %}
 
 FROM scratch
 ENV HOST=0.0.0.0 PORT=8000{% if frontend == 'vite' %} WEB_DIR=/web{% endif %}
 COPY --from=program /src/target/release/{{ project_name }} /{{ project_name }}
 {%- if frontend == 'vite' %}
 COPY --from=page /web/dist/ /web/
+{%- endif %}
+{%- if database == 'sqlite' %}
+# A volume that is mounted here takes over whose folder it is.
+COPY --from=program --chown=65532:65532 /data/ /data/
+ENV DATABASE_URL=sqlite:/data/{{ project_name }}.db
 {%- endif %}
 USER 65532:65532
 EXPOSE 8000

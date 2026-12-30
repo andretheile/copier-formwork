@@ -10,7 +10,7 @@
 {% endif %}just check
 ```
 
-You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.
+You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %} The tests start a Postgres of their own, so Docker must run.{% endif %}
 
 {% if kind == 'service' -%}
 `just run` starts the server on `http://127.0.0.1:8000`, and `just up` its image in Docker.

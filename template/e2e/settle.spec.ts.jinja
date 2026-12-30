@@ -1,0 +1,70 @@
+// What people come for, done as they do it: through the page, with what they see and press.
+
+import { {% if database != 'none' %}type Page, {% endif %}expect, test } from '@playwright/test'
+
+{% if database == 'none' -%}
+test('friends write down what they paid and see who pays whom', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (error) => problems.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+
+  const add = async (payer: string, amount: string, sharedBy: string) => {
+    await page.getByLabel('Paid by').fill(payer)
+    await page.getByLabel('Amount').fill(amount)
+    await page.getByLabel('Shared by').fill(sharedBy)
+    await page.getByRole('button', { name: 'Add expense' }).click()
+  }
+  const toBeEven = page.getByRole('list', { name: 'To be even' }).getByRole('listitem')
+
+  await page.goto('/')
+  await add('Ada', '30', 'Ada, Ben, Cy')
+  await expect(toBeEven).toHaveText(['Ben pays Ada 10.00', 'Cy pays Ada 10.00'])
+
+  await add('Ben', '10.01', 'Ada, Ben')
+  await expect(toBeEven).toHaveText(['Cy pays Ada 10.00', 'Ben pays Ada 4.99'])
+  await expect(page.getByRole('list', { name: 'Paid' }).getByRole('listitem')).toHaveCount(2)
+
+  expect(problems).toEqual([])
+})
+{%- else -%}
+test('friends write down what they paid and see who pays whom', async ({ browser }) => {
+  const problems: string[] = []
+  const open = async (address: string) => {
+    const page = await browser.newPage()
+    page.on('pageerror', (error) => problems.push(error.message))
+    page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+    await page.goto(address)
+    return page
+  }
+  const add = async (page: Page, payer: string, amount: string, sharedBy: string) => {
+    await page.getByLabel('Paid by').fill(payer)
+    await page.getByLabel('Amount').fill(amount)
+    await page.getByLabel('Shared by').fill(sharedBy)
+    await page.getByRole('button', { name: 'Add expense' }).click()
+  }
+  const toBeEven = (page: Page) => page.getByRole('list', { name: 'To be even' }).getByRole('listitem')
+
+  const ada = await open('/')
+  await add(ada, 'Ada', '30', 'Ada, Ben, Cy')
+  await expect(toBeEven(ada)).toHaveText(['Ben pays Ada 10.00', 'Cy pays Ada 10.00'])
+
+  // Ben, on a computer of his own, got the address from Ada.
+  const ben = await open(ada.url())
+  await expect(toBeEven(ben)).toHaveText(['Ben pays Ada 10.00', 'Cy pays Ada 10.00'])
+  await add(ben, 'Ben', '10.01', 'Ada, Ben')
+  await expect(toBeEven(ben)).toHaveText(['Cy pays Ada 10.00', 'Ben pays Ada 4.99'])
+
+  await ada.reload()
+  await expect(toBeEven(ada)).toHaveText(['Cy pays Ada 10.00', 'Ben pays Ada 4.99'])
+  await expect(ada.getByRole('list', { name: 'Paid' }).getByRole('listitem')).toHaveCount(2)
+
+  expect(problems).toEqual([])
+})
+{%- endif %}
+
+test('nothing is cut off on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})

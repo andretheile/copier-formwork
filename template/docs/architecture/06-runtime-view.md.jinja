@@ -7,7 +7,34 @@ How the parts work together, one scene for each way through them.
 
 ```mermaid
 sequenceDiagram
+{%- if database != 'none' %}
 {%- if frontend == 'vite' %}
+  actor person as Person
+  participant web
+{%- else %}
+  actor program as Another program
+{%- endif %}
+  participant server as crates/server
+  participant storage as crates/storage
+  participant settle as crates/settle
+{%- if frontend == 'vite' %}
+  person->>web: what somebody paid, and for whom
+  web->>server: POST /api/groups/{group}/expenses
+{%- else %}
+  program->>server: POST /api/groups/{group}/expenses
+{%- endif %}
+  server->>storage: add(group, expense)
+  server->>storage: expenses(group)
+  storage-->>server: all that the group paid
+  server->>settle: settle(expenses)
+  settle-->>server: payments
+{%- if frontend == 'vite' %}
+  server-->>web: expenses and payments
+  web-->>person: who pays whom
+{%- else %}
+  server-->>program: expenses and payments
+{%- endif %}
+{%- elif frontend == 'vite' %}
   actor person as Person
   participant web
   participant server as crates/server
@@ -43,11 +70,15 @@ sequenceDiagram
 ```
 
 {% if kind == 'service' -%}
+{% if database == 'none' -%}
 The server keeps nothing between two requests. An expense that makes no sense, such as one of less than nothing, is refused before `crates/settle` sees it.
+{%- else -%}
+The payments are worked out for each answer and never stored, so that they always fit the expenses. An expense that makes no sense, such as one of less than nothing, is refused before it is stored.
+{%- endif %}
 
 ## It starts, and is asked whether it is well
 
-It reads its settings and does not start with a wrong one. `/api/health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `/api/ready` answers once all that it needs is there. On `SIGTERM` it finishes what it is doing and ends.
+It reads its settings and does not start with a wrong one.{% if database != 'none' %} It opens the database and brings its tables up to date. When it cannot, it says why and ends, and Docker starts it again.{% endif %} `/api/health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `/api/ready` answers once all that it needs is there{% if database != 'none' %}, and asks the database each time{% endif %}. On `SIGTERM` it finishes what it is doing and ends.
 {%- elif kind == 'cli' -%}
 Input that is no list of expenses gives a sentence on standard error and a failing exit code, and nothing is printed.
 {%- else -%}

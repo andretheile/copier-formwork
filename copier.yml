@@ -108,12 +108,16 @@ frontend:
 
 database:
   type: str
-  help: Datastore in Compose (Python service only). The frontend must not get a connection string.
+  help: Where a service keeps what it stores. SQLite is enough while one program on one machine writes, and the machine keeps its files.
+  # In Rust the default is none, because `copier update --defaults` gives it to each service from before SQLite came.
   choices:
     "None": none
-    "PostgreSQL (Docker Compose)": postgres
+    "SQLite — one file, nothing else to run (Rust)":
+      value: sqlite
+      validator: "{% if language != 'rust' %}Only in Rust so far.{% endif %}"
+    "Postgres — a server of its own, in Docker Compose": postgres
   default: "{% if kind == 'service' and language == 'python' %}postgres{% else %}none{% endif %}"
-  when: "{{ kind == 'service' and language == 'python' }}"
+  when: "{{ kind == 'service' }}"
 
 native:
   type: str
@@ -180,6 +184,7 @@ _exclude:
   - "{% if language != 'rust' or kind != 'service' or git_host != 'github' %}/deny.toml{% endif %}"
   - "{% if language != 'rust' %}/crates{% endif %}"
   - "{% if kind != 'service' %}/crates/server{% endif %}"
+  - "{% if database == 'none' %}/crates/storage{% endif %}"
   - "{% if frontend == 'vite' %}/crates/server/tests/e2e.rs{% endif %}"
   - "{% if kind != 'cli' %}/crates/cli{% endif %}"
   - "{% if kind != 'package' %}/crates/settle/tests/e2e.rs{% endif %}"
@@ -190,6 +195,7 @@ _exclude:
   - "{% if git_host != 'gitlab' %}.gitlab{% endif %}"
   - "{% if kind != 'service' %}docker-compose.yml{% endif %}"
   - "{% if kind != 'service' %}docs/architecture/07-deployment-view.md{% endif %}"
+  - "{% if language != 'rust' or database == 'none' %}docs/architecture/08-concepts.md{% endif %}"
   - "{% if kind != 'service' %}Dockerfile{% endif %}"
   - "{% if kind != 'service' %}.dockerignore{% endif %}"
   - "{% if kind != 'service' or language != 'python' %}.env.example{% endif %}"

@@ -8,6 +8,11 @@ flowchart LR
   subgraph machine [One machine with Docker]
 {%- if language == 'rust' %}
     app["app: one program{% if frontend == 'vite' %} and its page{% endif %}"]
+{%- if database == 'sqlite' %}
+    app --> data[("data: a volume with the SQLite file")]
+{%- elif database == 'postgres' %}
+    app --> db[("db: Postgres")]
+{%- endif %}
 {%- else %}
 {%- if frontend == 'vite' %}
     web["web: nginx with the page"] -->|"/api"| api["api: FastAPI"]
@@ -32,7 +37,10 @@ flowchart LR
 | Container | Built from | What it keeps |
 |---|---|---|
 {%- if language == 'rust' %}
-| `app` | `Dockerfile`: the program{% if frontend == 'vite' %}, the built page{% endif %} and nothing else. It runs without root, on a file system that it cannot change | Nothing |
+| `app` | `Dockerfile`: the program{% if frontend == 'vite' %}, the built page{% endif %} and nothing else. It runs without root, on a file system that it cannot change | {% if database == 'sqlite' %}The volume `data`, the one place that it can write to{% else %}Nothing{% endif %} |
+{%- if database == 'postgres' %}
+| `db` | The official Postgres image | The volume `pgdata`. Its port is open to this machine only |
+{%- endif %}
 {%- else %}
 | `api` | `Dockerfile`: what is installed, without the tools that built it. It runs without root | Nothing |
 {%- if frontend == 'vite' %}
