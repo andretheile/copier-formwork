@@ -35,6 +35,8 @@ services:
       timeout: 5s
       retries: 15
     read_only: true
+    # A large upload waits here.
+    tmpfs: /tmp
     restart: unless-stopped
 {%- endif %}
 {%- if database == 'sqlite' %}
@@ -87,6 +89,9 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+    read_only: true
+    # A large upload waits here.
+    tmpfs: /tmp
     restart: unless-stopped
 {% if database == 'postgres' %}
   db:

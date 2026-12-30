@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import re
+import socket
+import subprocess
 import time
+import urllib.error
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import pytest
-from projects import ask, generate, in_docker, run
+from projects import ask, environment, generate, in_docker, run
 
 
 class Service:
@@ -51,6 +54,10 @@ def service(
     request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Service]:
     project = generate(request.param, tmp_path)
+    if request.param in {"rust-postgres", "service-data"}:
+        # A change to the tables may take longer than a person waits.
+        (migrations,) = (path for path in project.rglob("migrations") if path.is_dir())
+        (migrations / "0002_slow.sql").write_text("SELECT pg_sleep(7);\n", encoding="utf-8")
     with in_docker(project, monkeypatch) as address:
         yield Service(project, address)
 
@@ -88,6 +95,7 @@ def test_what_is_stored_lasts_and_comes_back_from_a_backup(service: Service) -> 
         run(project, "docker", "compose", "up", "--wait", "db")
         assert service.ask("/ready")[0] == 200
         _more_wait_than_there_are_threads(service)
+        _a_query_that_takes_too_long_ends(service)
         assert len(service.stored()) == 502
 
 
@@ -107,3 +115,74 @@ def _more_wait_than_there_are_threads(service: Service) -> None:
             status, text = request.result()
             assert status == 500 and text in sorry
     run(service.project, "docker", "compose", "unpause", "db")
+
+
+def _a_query_that_takes_too_long_ends(service: Service) -> None:
+    """Somebody holds the table. Whoever needs it is told so, and leaves no work behind."""
+    (url,) = re.findall(r"DATABASE_URL: (\S+)", run(service.project, "docker", "compose", "config"))
+    psql = [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-U",
+        "app",
+        "-tAd",
+        url.split("/")[-1],
+    ]
+    table = "expense" if (service.project / "Cargo.toml").exists() else "guest"
+    hold = f"BEGIN; LOCK TABLE {table}; SELECT pg_sleep(60)"
+    waiting = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+    with subprocess.Popen([*psql, "-c", hold], cwd=service.project) as holder:
+        try:
+            time.sleep(2)
+            begin = time.monotonic()
+            assert service.look()[0] == 500
+            assert 3 < time.monotonic() - begin < 10
+            assert run(service.project, *psql, "-c", waiting).strip() == "0"
+        finally:
+            end = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+            run(service.project, *psql, "-c", f"{end} WHERE wait_event = 'PgSleep'")
+            holder.wait(timeout=10)
+
+
+@pytest.mark.parametrize("name", ["service-sqlite", "service-bare"])
+def test_a_container_in_python_writes_only_where_it_should(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = generate(name, tmp_path)
+    write = "from pathlib import Path; Path('{}/file').write_text('x')"
+    python = ["docker", "compose", "exec", "-T", "api", "python", "-c"]
+    with in_docker(project, monkeypatch):
+        # A large upload waits there.
+        run(project, *python, write.format("/tmp"))
+        for folder in ("/app/.venv", "/var/tmp"):
+            with pytest.raises(AssertionError, match="Read-only file system"):
+                run(project, *python, write.format(folder))
+
+
+def test_a_sqlite_address_may_have_two_slashes(tmp_path: Path) -> None:
+    """As many tools write it, and as the services in Rust take it."""
+    project = generate("service-sqlite", tmp_path)
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = str(free.getsockname()[1])
+    api = "/api" if (project / "frontend").exists() else ""
+    env = {**environment(), "DATABASE_URL": "sqlite://trips.db"}
+    command = ["uv", "run", "uvicorn", "service_sqlite.api:app", "--port", port]
+    with subprocess.Popen(command, cwd=project, env=env) as program:
+        try:
+            address = f"http://127.0.0.1:{port}{api}/guests"
+            for _ in range(300):
+                assert program.poll() is None, "it did not start"
+                try:
+                    assert ask(address, {"name": "Ada"})[0] == 200
+                    break
+                except urllib.error.URLError:
+                    time.sleep(0.2)
+            assert ask(address) == (200, {"guests": ["Ada"]})
+        finally:
+            program.terminate()
+    assert (project / "trips.db").is_file()

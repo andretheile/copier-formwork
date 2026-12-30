@@ -273,18 +273,51 @@ def test_the_club_is_named(page: Page, address: str) -> None:
 """
 
 
-def test_a_page_from_before_react_goes_on_as_the_update_says(tmp_path: Path) -> None:
-    """From the real version 0.8.0, whose page was one file and had an image of its own."""
-    if not docker_runs():
-        pytest.skip("Docker is not running")
+def _template_of(version: str, tmp_path: Path) -> tuple[Path, str]:
+    """The template as it was released, and its commit. Without it here: `git fetch --tags`."""
     template = tmp_path / "template"
     template.mkdir()
     _git(template, "init", "-q")
     old = tmp_path / "old.tar"
-    # Without this version here: `git fetch --tags`.
-    _git(template_root(), "archive", f"--output={old}", "v0.8.0", "copier.yml", "template")
+    _git(template_root(), "archive", f"--output={old}", version, "copier.yml", "template")
     run(template, "tar", "xf", str(old))
-    before = _commit_all(template)
+    return template, _commit_all(template)
+
+
+def _bring_up_to_date(template: Path) -> None:
+    shutil.rmtree(template / "template")
+    shutil.copytree(template_root() / "template", template / "template")
+    shutil.copy2(template_root() / "copier.yml", template)
+    _commit_all(template)
+
+
+def test_the_holes_that_a_rust_service_knows_about_outlive_an_update(tmp_path: Path) -> None:
+    template, before = _template_of("v0.9.1", tmp_path)
+    project = tmp_path / "demo"
+    answers = {**VARIANTS["rust-sqlite"], "project_name": "demo"}
+    run_copy(str(template), project, answers, vcs_ref=before, defaults=True, quiet=True)
+    known = project / "deny.toml"
+    ours = '\n[advisories]\nignore = ["RUSTSEC-2026-0001"]\n'
+    known.write_text(known.read_text(encoding="utf-8") + ours, encoding="utf-8")
+    _git(project, "init", "-q")
+    _commit_all(project)
+    _bring_up_to_date(template)
+
+    update = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(update, cwd=project, check=True, capture_output=True, text=True)
+
+    assert ours in known.read_text(encoding="utf-8")
+    assert (project / "crates" / "server" / "tests" / "borders.rs").is_file()
+    told = done.stderr[done.stderr.index("Read `git status`") :]
+    assert "`[bans]` in `deny.toml`" in told
+    assert "\n\n\n" not in told
+
+
+def test_a_page_from_before_react_goes_on_as_the_update_says(tmp_path: Path) -> None:
+    """From the real version 0.8.0, whose page was one file and had an image of its own."""
+    if not docker_runs():
+        pytest.skip("Docker is not running")
+    template, before = _template_of("v0.8.0", tmp_path)
     project = tmp_path / "demo"
     answers = {"project_name": "demo", "git_host": "github"}
     run_copy(str(template), project, answers, vcs_ref=before, defaults=True, quiet=True)
@@ -295,10 +328,7 @@ def test_a_page_from_before_react_goes_on_as_the_update_says(tmp_path: Path) -> 
     own.write_text(CLUB, encoding="utf-8")
     _git(project, "init", "-q")
     _commit_all(project)
-    shutil.rmtree(template / "template")
-    shutil.copytree(template_root() / "template", template / "template")
-    shutil.copy2(template_root() / "copier.yml", template)
-    _commit_all(template)
+    _bring_up_to_date(template)
 
     update = [sys.executable, "-m", "copier", "update", "--defaults"]
     done = subprocess.run(update, cwd=project, check=True, capture_output=True, text=True)

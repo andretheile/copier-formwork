@@ -26,7 +26,7 @@ class Database:
     @asynccontextmanager
     async def open(cls, url: str) -> AsyncGenerator[Database]:
         """Opens the file that `url` names, and runs the migrations that it has not seen."""
-        path = url.removeprefix("sqlite:")
+        path = url.removeprefix("sqlite:").removeprefix("//")
         # This connection only stays open. Without one, SQLite would tidy up after each call.
         with closing(_connect(path)) as connection, ThreadPoolExecutor(4) as threads:
             # Whoever reads does not wait for the one who writes.
