@@ -7,22 +7,27 @@ import { dayMeant } from './api'
 const inWords = (day: string) => new Date(`${day}T00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })
 
 export function Day() {
-  const [answer, ask, asking] = useActionState(async (_: string, form: FormData) => {
-    const words = String(form.get('words')).trim()
-    try {
-      const day = await dayMeant(words)
-      return day ? `“${words}” is ${inWords(day)}.` : `Nobody can tell which day “${words}” is.`
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error)
-    }
-  }, '')
+  const [{ words, answer }, ask, asking] = useActionState(
+    async (_: unknown, form: FormData) => {
+      const words = String(form.get('words')).trim()
+      try {
+        const day = await dayMeant(words)
+        return { words, answer: day ? `“${words}” is ${inWords(day)}.` : `Nobody can tell which day “${words}” is.` }
+      } catch (error) {
+        return { words, answer: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    { words: '', answer: '' },
+  )
 
   return (
     <section>
       <h2>Which day was it?</h2>
       <form action={ask}>
         <label>
-          Day in words <input name="words" placeholder="vor drei Tagen" maxLength={100} required />
+          Day in words{' '}
+          {/* React empties the form afterwards. The words stay, for whoever has to try again. */}
+          <input name="words" defaultValue={words} placeholder="vor drei Tagen" maxLength={100} required />
         </label>
         <button disabled={asking}>Find day</button>
       </form>

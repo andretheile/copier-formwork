@@ -65,6 +65,9 @@ def test_without_its_worker_a_service_does_all_else(
         run(project, "bash", "-ec", repair)
         run(project, "docker", "compose", "up", "--wait")
         assert ask(f"{address}/api/day", QUESTION) == UNDERSTOOD
+        # The words are still there, so that trying again is one click.
+        page.get_by_role("button", name="Find day").click()
+        expect(page.get_by_role("status")).to_contain_text(f"“{QUESTION['words']}” is ")
 
         run(project, "docker", "compose", "stop", "dates")
         nobody_understands_a_day()
