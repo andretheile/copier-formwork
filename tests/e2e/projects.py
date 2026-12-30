@@ -156,3 +156,14 @@ def docker_runs() -> bool:
         return True
     found = shutil.which("docker") is not None
     return found and subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+
+
+def run_steps(folder: Path, steps: str) -> None:
+    """Runs commands one after the other in one shell, as somebody who pastes them."""
+    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    env |= {f"GIT_{who}_NAME": "Test" for who in ("AUTHOR", "COMMITTER")}
+    env |= {f"GIT_{who}_EMAIL": "test@example.com" for who in ("AUTHOR", "COMMITTER")}
+    done = subprocess.run(
+        ["sh", "-ec", steps], cwd=folder, env=env, check=False, capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stdout + done.stderr

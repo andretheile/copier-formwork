@@ -3,7 +3,7 @@ _min_copier_version: "9.6.0"
 _message_after_copy: |
   Formwork is up. Next:
 
-    cd {{ _copier_conf.dst_path }}
+    cd "{{ _copier_conf.dst_path }}"
     git init
     git add -A
     git commit -m "Initial commit from copier-formwork"
@@ -13,6 +13,9 @@ _message_after_copy: |
   {% endif %}
   {% if language == 'python' %}
     uv sync --extra dev
+  {% endif %}
+  {% if frontend == 'vite' %}
+    {% if language == 'rust' %}just browser{% else %}uv run playwright install chromium{% endif %}
   {% endif %}
     just check
   {% if language == 'rust' %}

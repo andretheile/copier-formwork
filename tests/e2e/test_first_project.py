@@ -1,56 +1,117 @@
-"""From the wizard's first page to a project that holds."""
+"""From the wizard's page to a project that holds."""
 
 from __future__ import annotations
 
-import os
 import re
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from playwright.sync_api import Page, expect
+from projects import run_steps
+
+from copier_formwork.paths import template_root
 
 
-@pytest.mark.parametrize(
-    ("language", "kind", "first"),
-    [("Rust", "Command", ["just", "fmt"]), ("Python", "Agent", ["uv", "sync", "--extra", "dev"])],
-)
-def test_a_person_clicks_through_the_wizard_and_gets_a_project_that_holds(
-    language: str, kind: str, first: list[str], page: Page, wizard: str, tmp_path: Path
+@pytest.mark.parametrize(("language", "kind"), [("Rust", "Command"), ("Python", "AI agent")])
+def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
+    language: str, kind: str, page: Page, wizard: str, tmp_path: Path
 ) -> None:
-    project = tmp_path / "first-tool"
+    (tmp_path / "used").mkdir()
+    (tmp_path / "used" / "notes.txt").touch()
     page.goto(wizard)
-    go_on = page.locator(".btn.primary")
+    choose = lambda name: page.get_by_role("radio", name=name, exact=True).check()  # noqa: E731
 
-    go_on.click()
-    page.get_by_label("Project name").fill("first-tool")
-    page.get_by_label("Destination folder").fill(str(project))
-    go_on.click()
+    page.get_by_label("Name").fill("first-tool")
+    expect(page.get_by_label("Folder")).to_have_value("~/projects/first-tool")
+    page.get_by_label("Folder").fill(str(tmp_path / "used"))
     # Rust is chosen from the start, and an answer that only one language has goes with it.
-    expect(page.get_by_role("button", name=re.compile("^Rust"))).to_have_attribute(
-        "aria-pressed", "true"
-    )
+    expect(page.get_by_role("radio", name="Rust", exact=True)).to_be_checked()
     if language == "Python":
-        page.get_by_role("button", name="Command").click()
-        page.get_by_role("button", name=re.compile("^Python")).click()
-        service = page.get_by_role("button", name="Service")
-        expect(service).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name=re.compile(f"^{kind}")).click()
-    go_on.click()
-    page.get_by_role("button", name="GitHub").click()
-    go_on.click()
-    if language == "Python":
-        page.get_by_label("Parts in other languages").select_option("Rust and C++")
-        page.get_by_label("Evals").select_option("Off")
-    go_on.click()
-    expect(page.get_by_text("e2e")).to_be_visible()
-    go_on.click()
-    page.get_by_role("button", name="Generate project").click()
-    expect(page.get_by_text(f"Created {project}")).to_be_visible()
+        choose("Command")
+        choose("Python")
+        expect(page.get_by_role("radio", name="Service")).to_be_checked()
+        choose("Rust and C++")
+        choose("No evals")
+    choose(kind)
+    choose("GitHub")
+    page.get_by_role("button", name="Create project").click()
+    expect(page.get_by_role("alert")).to_contain_text("not empty")
 
-    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
-    for command in (first, ["just", "check"]):
-        done = subprocess.run(
-            command, cwd=project, env=env, check=False, capture_output=True, text=True
-        )
-        assert done.returncode == 0, done.stdout + done.stderr
+    page.get_by_label("Folder").fill(str(tmp_path / "my first tool"))
+    page.get_by_role("button", name="Create project").click()
+    expect(page.get_by_role("heading", name="Project created")).to_be_visible()
+
+    run_steps(tmp_path, page.locator("pre").inner_text())
+
+
+def test_the_wizard_explains_each_answer_that_copier_takes(page: Page, wizard: str) -> None:
+    page.goto(wizard)
+    offered: dict[str, set[str]] = {}
+    for language in ("Rust", "Python"):
+        page.get_by_role("radio", name=language, exact=True).check()
+        for question in page.get_by_role("radiogroup").all():
+            answers = question.get_by_role("radio").all()
+            if language == "Rust":
+                question.hover()
+            else:
+                question.locator(":checked").focus()
+            labels = question.locator("label:visible").all_inner_texts()
+            assert page.locator("dt:visible").all_inner_texts() == labels
+            name = str(answers[0].get_attribute("name"))
+            offered.setdefault(name, set()).update(str(a.get_attribute("value")) for a in answers)
+
+    questions = yaml.safe_load((template_root() / "copier.yml").read_text(encoding="utf-8"))
+    taken = {
+        name: {c["value"] if isinstance(c, dict) else c for c in question["choices"].values()}
+        for name, question in questions.items()
+        if name[0] != "_" and isinstance(question.get("choices"), dict)
+    }
+    assert offered == taken
+
+
+@pytest.mark.parametrize(("width", "height"), [(1440, 800), (375, 667)])
+def test_nothing_is_cut_off_and_nothing_moves(
+    width: int, height: int, page: Page, wizard: str
+) -> None:
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto(wizard)
+    page.get_by_role("radio", name="Python").check()
+    create = page.get_by_role("button", name="Create project")
+    place = create.bounding_box()
+    page.get_by_label("Name").focus()
+    assert create.bounding_box() == place
+    page.get_by_role("radio", name="Service").focus()
+    for explained in page.locator("dt:visible").all():
+        explained.click(trial=True)  # Nothing lies on top of it.
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    if width == 1440:
+        expect(create).to_be_in_viewport(ratio=1)
+
+
+def test_the_downloaded_answers_make_the_same_project(
+    page: Page, wizard: str, tmp_path: Path
+) -> None:
+    page.goto(wizard)
+    page.get_by_role("radio", name="Python").check()
+    page.get_by_role("radio", name="No evals").check()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download answers").click()
+    file = tmp_path / download.value.suggested_filename
+    download.value.save_as(file)
+
+    text = file.read_text(encoding="utf-8")
+    line = re.findall(r"^# uvx (copier copy .*)$", text, re.M)[0]
+    here = line.replace("gh:andretheile/copier-formwork", str(template_root()))
+    command = shlex.split(here.replace("<folder>", "project"))
+    subprocess.run(
+        [sys.executable, "-m", *command, "--vcs-ref", "HEAD"],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        check=True,
+    )
+    made = yaml.safe_load((tmp_path / "project" / ".copier-answers.yml").read_text("utf-8"))
+    assert yaml.safe_load(text).items() <= made.items()

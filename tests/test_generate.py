@@ -61,8 +61,7 @@ def test_an_empty_answer_leaves_the_default_to_copier() -> None:
 def test_the_wizard_knows_no_other_questions() -> None:
     """Each name the page sends is a question, and it asks all but those with a good default."""
     html = WIZARD.read_text(encoding="utf-8")
-    state = html.split("const state = {", 1)[1].split("};", 1)[0]
-    sent = set(re.findall(r"^\s+(\w+):", state, re.MULTILINE)) - {"step", "destination"}
+    sent = set(re.findall(r'<input [^>]*\bname="(\w+)"', html)) - {"destination"}
     assert set(question_keys()) - sent == {
         "package_name",
         "description",

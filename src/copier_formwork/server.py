@@ -12,6 +12,7 @@ from typing import Any
 
 import yaml
 from copier import run_copy
+from jinja2 import Template
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -81,9 +82,9 @@ def _record_source(project: Path, commit: str | None) -> None:
 def generate_project(destination: Path, payload: dict[str, Any]) -> Path:
     dest = destination.expanduser().resolve()
     if dest.exists() and dest.is_dir() and any(dest.iterdir()):
-        raise ValueError(f"Destination is not empty: {dest}")
+        raise ValueError(f"This folder is not empty: {dest}")
     if dest.exists() and dest.is_file():
-        raise ValueError(f"Destination is a file: {dest}")
+        raise ValueError(f"This is a file, not a folder: {dest}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     with staged_template() as src:
         run_copy(
@@ -95,6 +96,15 @@ def generate_project(destination: Path, payload: dict[str, Any]) -> Path:
         )
     _record_source(dest, template_commit())
     return dest
+
+
+def next_steps(project: Path) -> list[str]:
+    """The commands that Copier prints when it has made this project."""
+    config = yaml.safe_load((template_root() / "copier.yml").read_text(encoding="utf-8"))
+    answers = yaml.safe_load((project / ".copier-answers.yml").read_text(encoding="utf-8"))
+    message = Template(config["_message_after_copy"])
+    printed = message.render(answers, _copier_conf={"dst_path": project})
+    return re.findall(r"^  (\S.*)$", printed, flags=re.M)
 
 
 async def index(_request: Request) -> FileResponse:
@@ -122,7 +132,7 @@ async def generate(request: Request) -> Response:
         return JSONResponse({"error": str(exc)}, status_code=400)
     except Exception as exc:  # noqa: BLE001 — surface Copier errors to the wizard
         return JSONResponse({"error": str(exc)}, status_code=500)
-    return JSONResponse({"path": str(path), "updatable": template_commit() is not None})
+    return JSONResponse({"steps": next_steps(path), "updatable": template_commit() is not None})
 
 
 def create_app() -> Starlette:

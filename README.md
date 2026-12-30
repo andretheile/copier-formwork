@@ -6,7 +6,7 @@ Start a new project in Rust or Python whose tests, documentation, CI and contain
 
 ## Start a project
 
-**With a coding agent.** Give this to Claude, Codex or the one that you use, and finish the sentence:
+**With a coding agent.** Give this to Claude, Codex or the one that you use, and finish the sentence. It finds the rest [below](#for-coding-agents):
 
 ```text
 Start a new project with https://github.com/andretheile/copier-formwork. I want to build
@@ -73,7 +73,9 @@ You were given this address to start a project. This page is enough for that.
    uvx copier copy --defaults --data project_name=trips --data language=rust --data kind=cli --data git_host=github --data integration_branch=main gh:andretheile/copier-formwork ./trips
    ```
 
-3. Do what Copier prints then, until `just check` is green. Without `just`, `uv tool install rust-just` installs it.
+   Take this address even if you have a clone: the project keeps it, and gets later versions from there.
+
+3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker.
 4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example.
 
 | Question | Answers | If you say nothing |
