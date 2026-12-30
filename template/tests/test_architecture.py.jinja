@@ -1,19 +1,30 @@
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "{{ package_name }}"
 
 
 def test_no_root_architecture_markdown() -> None:
     assert not (ROOT / "ARCHITECTURE.md").exists()
 
 
-def test_living_architecture_docs_exist() -> None:
-    folder = ROOT / "docs" / "architecture"
-    for name in ("context.md", "runtime.md", "data.md"):
-        path = folder / name
-        assert path.is_file(), path
-        text = path.read_text(encoding="utf-8")
-        assert "```mermaid" in text
+def test_the_docs_link_to_what_is_there() -> None:
+    for page in (ROOT / "docs").rglob("*.md"):
+        for target in re.findall(r"\]\(([^)#]+)", page.read_text(encoding="utf-8")):
+            assert "://" in target or (page.parent / target).exists(), f"{page} links to {target}"
+
+
+def test_each_part_has_its_line_among_the_building_blocks() -> None:
+    """A part is a package right in the project's own, or an adapter."""
+    chapter = ROOT / "docs" / "architecture" / "05-building-blocks.md"
+    text = chapter.read_text(encoding="utf-8")
+    listed = set(re.findall(r"^\| `(src/[^`]+)/`", text, flags=re.MULTILINE))
+    folders = [file.parent for file in SRC.glob("*/__init__.py")]
+    folders += [file.parent for file in SRC.glob("adapters/*/__init__.py")]
+    parts = {folder.relative_to(ROOT).as_posix() for folder in folders if folder.name != "adapters"}
+    assert not parts - listed, f"{chapter} has no line for them"
+    assert not {part for part in listed if not (ROOT / part).is_dir()}, f"{chapter} is out of date"
 
 
 def test_agents_map_names_just_check() -> None:

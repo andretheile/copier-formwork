@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from playwright.sync_api import Page
 
 from copier_formwork.server import generate_project
 
@@ -276,6 +278,53 @@ def test_the_compiler_keeps_a_rust_module_behind_its_interface(
     module.write_text(module.read_text(encoding="utf-8") + f"\n{line}\n", encoding="utf-8")
     with pytest.raises(AssertionError, match=complaint):
         _run(project, "just", "lint")
+
+
+@pytest.fixture(scope="module")
+def mermaid(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """What GitHub and GitLab draw the diagrams with."""
+    folder = tmp_path_factory.mktemp("mermaid")
+    _run(folder, "npm", "pack", "--silent", "mermaid@11.17.2")
+    _run(folder, "tar", "xf", "mermaid-11.17.2.tgz")
+    return folder / "package" / "dist" / "mermaid.min.js"
+
+
+@pytest.mark.parametrize("name", VARIANTS)
+def test_the_architecture_can_be_read(name: str, tmp_path: Path, mermaid: Path, page: Page) -> None:
+    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    page.add_script_tag(path=mermaid)
+    drawn = 0
+    for chapter in (project / "docs").rglob("*.md"):
+        text = chapter.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)#]+)", text):
+            assert "://" in target or (chapter.parent / target).exists(), (chapter.name, target)
+        for diagram in re.findall(r"```mermaid\n(.*?)```", text, flags=re.DOTALL):
+            drawn += 1
+            page.evaluate("([id, text]) => mermaid.render(id, text)", [f"d{drawn}", diagram])
+    assert drawn == (4 if VARIANTS[name]["kind"] == "service" else 3)
+
+
+@pytest.mark.parametrize(
+    ("name", "part", "recipe"),
+    [("rust-library", "crates/trips", "docs"), ("service-bare", "src/service_bare/trips", "test")],
+)
+def test_a_new_part_needs_its_line_in_the_architecture(
+    name: str, part: str, recipe: str, tmp_path: Path
+) -> None:
+    project = _generate(name, tmp_path)
+    (project / part).mkdir()
+    (project / part / "__init__.py").touch()
+    with pytest.raises(AssertionError, match=f"has no line for[^$]*{part}|{part}[^$]*has no line"):
+        _run(project, "just", recipe)
+
+    chapter = project / "docs" / "architecture" / "05-building-blocks.md"
+    line = f"| `{part}/` | Trips | How they are kept |\n"
+    chapter.write_text(chapter.read_text(encoding="utf-8") + line, encoding="utf-8")
+    _run(project, "just", recipe)
+
+    shutil.rmtree(project / part)
+    with pytest.raises(AssertionError, match="which is gone|is out of date"):
+        _run(project, "just", recipe)
 
 
 @pytest.mark.parametrize("name", ["agent-gitlab", "rust-library"])

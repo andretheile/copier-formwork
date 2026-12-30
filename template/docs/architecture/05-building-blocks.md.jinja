@@ -1,0 +1,66 @@
+# 5. Building blocks
+
+An arrow points from a part to the one that it uses. None points back.
+
+```mermaid
+flowchart TB
+{%- if language == 'rust' %}
+{%- if frontend == 'vite' %}
+  web["web"] -->|"HTTP"| server["crates/server"]
+{%- endif %}
+{%- if kind == 'service' %}
+  server["crates/server"] --> settle["crates/settle"]
+{%- elif kind == 'cli' %}
+  cli["crates/cli"] --> settle["crates/settle"]
+{%- else %}
+  settle["crates/settle"]
+{%- endif %}
+{%- elif kind == 'service' %}
+{%- if frontend == 'vite' %}
+  frontend["frontend"] -->|"HTTP"| http["adapters/http"]
+{%- endif %}
+  api["api.py"] --> http["adapters/http"]
+  http --> domain["domain"]
+  http --> settings["settings.py"]
+{%- if database == 'postgres' %}
+  settings --> postgres["adapters/postgres"]
+{%- endif %}
+  registry["registry.py"] --> tools["tools"]
+{%- elif kind == 'agent' %}
+  main["__main__.py"] --> agent["agent.py"] --> registry["registry.py"] --> tools["tools"]
+{%- else %}
+  package["{{ package_name }}"]
+{%- endif %}
+```
+
+| Part | What it is for | What it hides |
+|---|---|---|
+{%- if language == 'rust' %}
+| `crates/settle/` | Who pays whom, so that shared expenses are even | Rounding, netting what people owe each other, and matching who gives with who gets |
+{%- if kind == 'service' %}
+| `crates/server/` | The program: the API{% if frontend == 'vite' %}, the files of the page{% endif %} and the settings | HTTP: addresses, status codes, headers, and how it stops without dropping anybody |
+{%- elif kind == 'cli' %}
+| `crates/cli/` | The program | The terminal: how input is read, how a payment is printed, and which exit code means what |
+{%- endif %}
+{%- if frontend == 'vite' %}
+| `web/` | The page | What people see and press. In it, `web/src/api.ts` hides the API's addresses and field names |
+{%- endif %}
+{%- elif kind == 'service' %}
+| `src/{{ package_name }}/domain/` | The rules of the product | How each rule is worked out. It knows nothing of HTTP or data |
+| `src/{{ package_name }}/adapters/http/` | The API | HTTP: addresses, status codes, field names |
+{%- if database == 'postgres' %}
+| `src/{{ package_name }}/adapters/postgres/` | What is stored | SQL, the driver and `DATABASE_URL` |
+{%- endif %}
+| `src/{{ package_name }}/tools/` | What an agent may do, listed in `registry.py` | How each tool does it |
+{%- if frontend == 'vite' %}
+| `frontend/` | The page | What people see and press. In it, `frontend/src/api.ts` hides the API's addresses |
+{%- endif %}
+
+`api.py` puts these together, and `settings.py` reads what the operator set.
+{%- elif kind == 'agent' %}
+| `src/{{ package_name }}/tools/` | What the agent can do | How each tool does it |
+
+`agent.py` picks the tool, `registry.py` lists them, and `__main__.py` is the way in from a terminal.
+{%- else %}
+| `src/{{ package_name }}/` | The library. What `__init__.py` exports is its interface | Every other name in it |
+{%- endif %}

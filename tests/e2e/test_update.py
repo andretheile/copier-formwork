@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,29 @@ def test_a_project_from_before_the_language_question_stays_in_python(
 
     assert _answers(project)["language"] == "python"
     assert (project / "pyproject.toml").is_file() and not (project / "Cargo.toml").exists()
+
+
+def test_an_update_to_the_chapters_says_where_your_own_words_are(
+    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = template / "template" / "docs" / "architecture" / "runtime.md"
+    old.write_text("# Runtime\n", encoding="utf-8")
+    before = _commit_all(template)
+    monkeypatch.setattr(server, "template_commit", lambda: before)
+    project = server.generate_project(tmp_path / "demo", ANSWERS)
+    page = project / "docs" / "architecture" / "runtime.md"
+    page.write_text("# Runtime\n\nA worker sends the mail.\n", encoding="utf-8")
+    _git(project, "init", "-q")
+    _commit_all(project)
+    old.unlink()
+    _commit_all(template)
+
+    command = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(command, cwd=project, check=True, capture_output=True, text=True)
+
+    assert not page.exists()
+    told = next(line.strip() for line in done.stderr.splitlines() if "git show" in line)
+    assert "A worker sends the mail." in _git(project, *told.split()[1:])
 
 
 def test_an_update_brings_the_template_change_and_keeps_the_project_change(

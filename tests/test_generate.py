@@ -92,7 +92,9 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert (dest / ".gitlab-ci.yml").is_file()
     assert not (dest / ".github").exists()
     assert not (dest / "ARCHITECTURE.md").exists()
-    assert "```mermaid" in (dest / "docs" / "architecture" / "data.md").read_text(encoding="utf-8")
+    assert "```mermaid" in (dest / "docs" / "architecture" / "07-deployment-view.md").read_text(
+        encoding="utf-8"
+    )
     assert "just check" in (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert (dest / "tests" / "test_frontend_boundary.py").is_file()
     assert (dest / "tests" / "test_database_compose.py").is_file()

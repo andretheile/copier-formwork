@@ -2,7 +2,7 @@
 
 Copier templates for projects in Rust or Python, plus a localhost questionnaire so you do not start from a blank folder.
 
-You and your coding agents (Cursor, Claude Code, Codex) get a project that already has one gate (`just check`), an end-to-end test of the finished product, boundaries between modules that a tool holds, and living mermaid under `docs/architecture/`.
+You and your coding agents (Cursor, Claude Code, Codex) get a project that already has one gate (`just check`), an end-to-end test of the finished product, boundaries between modules that a tool holds, and a living description of its architecture.
 
 ## Quick start
 
@@ -35,6 +35,7 @@ Projects made with a wizard from before 2026-12-30 name a temporary folder there
 
 - **End-to-end tests come first.** Only they show that the product works for the person who uses it.
 - **Modules are deep, with small interfaces.** This idea and the rules for it in a Rust project's `AGENTS.md` come from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
+- **The architecture is written down, and stays true.** It follows [arc42](https://arc42.org), whose chapters are the same for every system. A new project has only those that it can fill, and says when the others come. `just check` fails when a part of the code has no line among the building blocks.
 - **Rust where it is possible.** The compiler holds the boundaries that Python needs tests for, and a service is one small program in an otherwise empty image. Python stays for work whose libraries are there, and for AI agents.
 
 ## What a generated project includes
@@ -43,7 +44,8 @@ Projects made with a wizard from before 2026-12-30 name a temporary folder there
 - `just check` as the definition of done (Rust: rustfmt, Clippy and Cargo's tests; Python: ruff and pytest)
 - End-to-end tests that use the finished project as its user does, and rules for coding agents that put them before all other tests: a service in a browser or over HTTP, a command in a terminal, a library from a program of its own
 - Rust: a crate for each module. The compiler refuses what a crate's `Cargo.toml` does not name, and `just check` refuses a `pub` item without a sentence about it
-- Python: architecture tests. No root `ARCHITECTURE.md`; mermaid lives in `docs/architecture/`; in a service, `domain/` imports nothing else of the project
+- arc42 in `docs/architecture/`: goals, context, building blocks, runtime and, for a service, deployment, each with a diagram where one helps; decisions in `docs/decisions/`
+- Python: architecture tests. In a service, `domain/` imports nothing else of the project
 - Python: registry tests for services/agents (every tool has `tests/test_tool_<name>.py`)
 - GitHub or GitLab CI, including a job that rejects feature MRs aimed at `main` if you chose `dev`
 - One green example. Rust: who pays whom after a trip, a deep module behind one function. Python: `hello()`, and an `echo` tool when kind is not a library
