@@ -4,7 +4,8 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 ## Commands
 
-- `just check` — ruff + pytest
+- `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, npm and, once, `uv run playwright install chromium`
+- `just e2e` — the end-to-end tests; `just test` — the others, for a quick answer while you work
 - `just wizard` — localhost questionnaire on 127.0.0.1:8765
 - `uv run copier-formwork wizard --no-browser`
 
@@ -14,15 +15,18 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 - `template/` — files rendered into new projects
 - `src/copier_formwork/` — CLI + Starlette wizard
 - `src/copier_formwork/static/wizard.html` — single-file UI; field names must match `copier.yml`
-- `tests/` — generate flavors into tmp dirs and assert layout
+- `tests/e2e/` — click through the wizard, generate variants, run their own `just check`, and update one. Start here
+- `tests/` — the other tests: layout of generated projects, the wizard's requests
 
 ## Do not
 
 - Put architecture mermaid in the generated README (keep it in `template/docs/architecture/`)
 - Add wizard questions that are not Copier answers
+- Add a question whose answer changes no generated file besides the record of the answers
+- Finish a change without an end-to-end test that shows it, or skip, retry or weaken one to get green
 - Bind the wizard to a public interface (localhost only)
 - Invent a second template root
 
 ## Definition of done
 
-`just check` is green. If you change `copier.yml`, update the wizard and a generate test.
+End-to-end tests matter more than all others: one shows the change as its user meets it, in the wizard or in a generated project. `just check` is green. If you change `copier.yml`, update the wizard and the variants in `tests/e2e/test_variants.py`.

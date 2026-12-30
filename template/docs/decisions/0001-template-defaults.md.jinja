@@ -13,15 +13,12 @@ The project was created from copier-formwork so coding agents start inside a fix
 - Kind: `{{ kind }}`
 - Git host: `{{ git_host }}`
 - Integration branch: `{{ integration_branch }}`
-- Runtime: `{{ runtime }}`
 - Frontend: `{{ frontend }}`
 - Database: `{{ database }}`
 {% if kind == 'service' %}
 - Shape: modular monolith — `domain/` + `adapters/http/`{% if database == 'postgres' %} + `adapters/postgres/`{% endif %}; composition root `api.py`
 {% endif %}
-- Orchestration: `{{ orchestration }}`
 - Evals: `{{ evals }}`
-- Observability: `{{ observability }}`
 
 Living architecture lives in `docs/architecture/`. This ADR is not updated when the graph changes; add `0002-…` instead.
 

@@ -1,0 +1,76 @@
+"""A project made with the wizard can take later changes of the template."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+from copier import run_update
+
+from copier_formwork import server
+from copier_formwork.paths import REPOSITORY, template_commit, template_root
+
+ANSWERS = {"project_name": "demo", "kind": "package", "git_host": "github"}
+
+
+def _git(folder: Path, *arguments: str) -> str:
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    done = subprocess.run(
+        ["git", *identity, *arguments], cwd=folder, check=True, capture_output=True, text=True
+    )
+    return done.stdout.strip()
+
+
+def _commit_all(folder: Path) -> str:
+    _git(folder, "add", "-A")
+    _git(folder, "commit", "-q", "-m", "A change")
+    return _git(folder, "rev-parse", "HEAD")
+
+
+def _answers(project: Path) -> dict[str, str]:
+    return yaml.safe_load((project / ".copier-answers.yml").read_text(encoding="utf-8"))
+
+
+def test_the_answers_name_the_public_repository_and_a_commit(tmp_path: Path) -> None:
+    answers = _answers(server.generate_project(tmp_path / "demo", ANSWERS))
+    assert answers["_src_path"] == REPOSITORY
+    assert answers["_commit"] == template_commit() == _git(template_root(), "rev-parse", "HEAD")
+
+
+def test_without_a_known_commit_the_answers_name_no_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(server, "template_commit", lambda: None)
+    answers = _answers(server.generate_project(tmp_path / "demo", ANSWERS))
+    assert "_src_path" not in answers and "_commit" not in answers
+
+
+def test_an_update_brings_the_template_change_and_keeps_the_project_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    template = tmp_path / "template"
+    template.mkdir()
+    shutil.copy2(template_root() / "copier.yml", template)
+    shutil.copytree(template_root() / "template", template / "template")
+    _git(template, "init", "-q")
+    commit = _commit_all(template)
+    monkeypatch.setattr(server, "REPOSITORY", str(template))
+    monkeypatch.setattr(server, "template_commit", lambda: commit)
+
+    project = server.generate_project(tmp_path / "demo", ANSWERS)
+    readme = project / "README.md"
+    readme.write_text(readme.read_text(encoding="utf-8") + "\nOur own line.\n", encoding="utf-8")
+    _git(project, "init", "-q")
+    _commit_all(project)
+
+    rules = template / "template" / "CONTRIBUTING.md.jinja"
+    rules.write_text(rules.read_text(encoding="utf-8") + "\nA new rule.\n", encoding="utf-8")
+    newer = _commit_all(template)
+    run_update(project, defaults=True, overwrite=True, quiet=True)
+
+    assert "A new rule." in (project / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "Our own line." in readme.read_text(encoding="utf-8")
+    assert newer.startswith(_answers(project)["_commit"])

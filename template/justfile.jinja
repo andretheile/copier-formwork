@@ -9,11 +9,19 @@ fmt:
     uv run ruff format src tests
     uv run ruff check --fix src tests
 
-test:
-    uv run pytest -q
+# The product as its user meets it. Part of `check`.
+e2e:
+    uv run pytest tests/e2e
 
+# The other tests, for a quick answer while you work.
+test:
+    uv run pytest -q --ignore tests/e2e
+{%- if evals != 'off' %}
+
+# Exit code 5 is pytest's "no tests collected": no evals yet is not a failure.
 eval:
-    uv run pytest tests/evals -q
+    uv run pytest tests/evals -q || [ $? -eq 5 ]
+{%- endif %}
 {% if kind == 'service' %}
 up:
     docker compose up --build

@@ -14,5 +14,6 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with:
           python-version: "{{ python_version }}"
-      - run: uv sync --extra dev
-      - run: uvx pip-audit
+      # `uvx pip-audit` alone would audit its own environment, not this project.
+      - run: uv export --quiet --all-extras --no-emit-project --output-file audit.txt
+      - run: uvx pip-audit --requirement audit.txt --require-hashes --disable-pip

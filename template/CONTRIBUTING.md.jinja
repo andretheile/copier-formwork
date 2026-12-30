@@ -10,8 +10,10 @@ Same rules as `AGENTS.md` (humans and coding agents share this story).
 {% if integration_branch == 'dev' %}4. Releases are a separate MR from `dev` into `main`.
 {% endif %}
 
-Do not push commits directly to `main` or `{{ integration_branch }}`.
+Do not push commits directly to `main`{% if integration_branch == 'dev' %} or `dev`{% endif %}.
 
 ## Checks
+
+A change that a user can notice comes with an end-to-end test; they matter more than all other tests. How to write one is in `AGENTS.md` under Tests.
 
 Run `just check` locally. CI runs the same tools. Required checks must stay enabled on the host (protect `main`{% if integration_branch == 'dev' %} and `dev`{% endif %}; no direct push).

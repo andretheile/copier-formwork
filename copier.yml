@@ -32,6 +32,7 @@ description:
   type: str
   help: One-line description.
   default: "A well-formed project generated with copier-formwork."
+  validator: "{% if '\n' in description %}Must be a single line.{% endif %}"
 
 kind:
   type: str
@@ -58,15 +59,6 @@ integration_branch:
     "Integrate on main (trunk-based)": main
   default: dev
 
-runtime:
-  type: str
-  help: How the code is entered at runtime.
-  choices:
-    "Library only": library
-    FastAPI: fastapi
-    CLI: cli
-  default: fastapi
-
 frontend:
   type: str
   help: Browser UI (service only). Talks to the API over HTTP; never to the database.
@@ -85,32 +77,14 @@ database:
   default: "{% if kind == 'service' %}postgres{% else %}none{% endif %}"
   when: "{{ kind == 'service' }}"
 
-orchestration:
-  type: str
-  help: Agent orchestration library (ignored for a plain package).
-  choices:
-    "None (tools + code)": none
-    "Pydantic AI": pydantic-ai
-    LangGraph: langgraph
-  default: none
-
 evals:
   type: str
-  help: Evaluation harness.
+  help: A folder for evaluation tests, run by `just eval`.
+  # Quoted, because YAML reads a bare off as false.
   choices:
-    Off: off
-    "Pytest only": pytest
-    "Replay fixtures + pytest": replay
+    "Off": "off"
+    "Pytest": pytest
   default: pytest
-
-observability:
-  type: str
-  help: Tracing (service/agent).
-  choices:
-    "None": none
-    OpenTelemetry: otel
-    Langfuse: langfuse
-  default: none
 
 python_version:
   type: str

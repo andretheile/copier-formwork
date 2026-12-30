@@ -6,9 +6,12 @@
 
 ```bash
 uv sync --extra dev
-just check
+{% if frontend == 'vite' %}uv run playwright install chromium
+{% endif %}just check
 ```
-
+{% if kind == 'service' %}
+`just check` starts the whole stack for its end-to-end tests, so Docker must run.
+{% endif -%}
 {% if kind == 'service' %}
 ```bash
 uv run uvicorn {{ package_name }}.api:app --reload

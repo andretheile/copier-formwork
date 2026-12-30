@@ -1,13 +1,13 @@
 [project]
 name = "{{ project_name }}"
 version = "0.1.0"
-description = "{{ description }}"
+description = {{ description | to_json(ensure_ascii=False) }}
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">={{ python_version }}"
-authors = [{ name = "{{ author_name }}" }]
+authors = [{ name = {{ author_name | to_json(ensure_ascii=False) }} }]
 dependencies = [
-  {%- if kind == 'service' or runtime == 'fastapi' %}
+  {%- if kind == 'service' %}
   "fastapi>=0.115.0",
   "httpx>=0.27.0",
   "uvicorn[standard]>=0.32.0",
@@ -20,8 +20,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+  {%- if frontend == 'vite' %}
+    "pytest-playwright>=0.7.0",
+  {%- endif %}
     "ruff>=0.7.0",
-  {%- if kind == 'service' or runtime == 'fastapi' %}
+  {%- if kind == 'service' %}
     "httpx>=0.27.0",
   {%- endif %}
 ]
@@ -35,6 +38,10 @@ packages = ["src/{{ package_name }}"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+{%- if frontend == 'vite' %}
+# A failed test leaves its trace and picture in test-results/.
+addopts = "--tracing=retain-on-failure --screenshot=only-on-failure"
+{%- endif %}
 
 [tool.ruff]
 target-version = "py{{ python_version | replace('.', '') }}"

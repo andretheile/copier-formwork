@@ -1,4 +1,4 @@
-"""{{ description }}"""
+"""The {{ project_name }} package."""
 
 {% if kind == 'service' %}from {{ package_name }}.domain.hello import hello
 {%- else %}from {{ package_name }}.hello import hello{% endif %}

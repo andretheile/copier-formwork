@@ -1,0 +1,77 @@
+{%- if kind == 'service' -%}
+"""Starts the product for the end-to-end tests: the stack of docker-compose.yml, as `just up` does.
+
+It gets a name, ports and data of its own, so a run disturbs neither `just up` nor another run.
+All of it goes at the end; what the containers wrote stays in test-results/compose.log.
+"""
+
+import os
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+STACK = f"{{ package_name }}-e2e-{os.getpid()}"
+# Port 0 is any free one.
+FREE_PORTS = {"API_PORT": "0", "WEB_PORT": "0", "DB_PORT": "0"}
+
+
+def _compose(*arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["docker", "compose", "--project-name", STACK, *arguments],
+        cwd=ROOT,
+        env={**os.environ, **FREE_PORTS},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.fixture(scope="session")
+def address() -> Iterator[str]:
+    """Where a person finds the product."""
+    try:
+        up = _compose("up", "--build", "--wait")
+        log = _compose("logs", "--no-color").stdout
+        assert up.returncode == 0, f"The product did not start.\n{up.stderr}\n{log}"
+        published = _compose("port", {% if frontend == 'vite' %}"web", "80"{% else %}"api", "8000"{% endif %}).stdout.strip()
+        # Docker can run on another computer, as it does in GitLab's CI.
+        host = urlsplit(os.environ.get("DOCKER_HOST", "")).hostname or "127.0.0.1"
+        yield f"http://{host}:{published.rpartition(':')[2]}"
+    finally:
+        results = ROOT / "test-results"
+        results.mkdir(exist_ok=True)
+        log = _compose("logs", "--no-color").stdout
+        (results / "compose.log").write_text(log, encoding="utf-8")
+        _compose("down", "--volumes", "--rmi", "local")
+{%- else -%}
+"""Installs the product for the end-to-end tests, as somebody who has only the package."""
+
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="session")
+def run_installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[..., str]:
+    """Runs a command where nothing but the built package is installed; returns what it prints."""
+    folder = tmp_path_factory.mktemp("installed")
+
+    def run(*command: str, cwd: Path = folder) -> str:
+        done = subprocess.run(command, cwd=cwd, check=False, capture_output=True, text=True)
+        assert done.returncode == 0, f"{' '.join(command)}\n{done.stdout}{done.stderr}"
+        return done.stdout
+
+    run("uv", "build", "--quiet", "--wheel", "--out-dir", str(folder), cwd=ROOT)
+    package = str(next(folder.glob("*.whl")))
+    return lambda *command: run(
+        "uv", "run", "--quiet", "--isolated", "--no-project", "--with", package, *command
+    )
+{%- endif %}
