@@ -1,0 +1,94 @@
+# A trial, not to stay: what works on Windows today?
+name: Windows trial
+on:
+  push:
+    branches: [claude/dazzling-pascal-6tqazy]
+permissions:
+  contents: read
+jobs:
+  own:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { python-version: "3.12" }
+      - run: uv sync --extra dev
+      - run: uv run playwright install --only-shell chromium
+      - run: uv run pytest --ignore tests/e2e -q
+        continue-on-error: true
+      - run: uv run pytest tests/e2e/test_first_project.py tests/e2e/test_command.py -q
+        continue-on-error: true
+  project:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: rs-lib, data: "language: rust, kind: package" }
+          - { name: rs-cli, data: "language: rust, kind: cli" }
+          - { name: rs-cpp, data: "language: rust, kind: cli, native: cpp" }
+          - { name: rs-page, data: "language: rust, kind: service, frontend: vite, database: sqlite", page: true }
+          - { name: rs-work, data: "language: rust, kind: service, frontend: none, database: none, worker: python" }
+          - { name: py-lib, data: "language: python, kind: package" }
+          - { name: py-both, data: "language: python, kind: package, native: both" }
+          - { name: py-agent, data: "language: python, kind: agent" }
+          - { name: py-page, data: "language: python, kind: service, frontend: vite, database: sqlite", page: true }
+    defaults:
+      run: { shell: powershell }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0, path: formwork }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Generate
+        run: |
+          uv tool install rust-just
+          Set-Content answers.yml "{ ${{ matrix.data }}, git_host: github, integration_branch: main, project_name: ${{ matrix.name }} }"
+          uvx copier copy --defaults --vcs-ref HEAD --data-file answers.yml ./formwork ./project
+          cd project
+          git config --global user.name Test; git config --global user.email test@example.com; git config --global --get core.autocrlf
+          git init -q; git add -A; git commit -qm first
+          "CRLF files as generated: $((git ls-files --eol | Select-String 'w/crlf').Count)"
+      - name: A plain PC, PowerShell 5.1
+        continue-on-error: true
+        working-directory: project
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -notmatch 'Git\\(bin|usr|mingw64)|msys|mingw|cygwin|Strawberry' }) -join ';'
+          foreach ($n in 'git','sh','bash','cygpath','just','cargo','npm','cl','g++','cmake') { "$n -> $((Get-Command $n -ErrorAction SilentlyContinue | Select-Object -First 1).Source)" }
+          if (Test-Path pyproject.toml) { uv sync --extra dev }
+          just check
+          "EXIT plain check $LASTEXITCODE"
+      - name: Browser
+        if: matrix.page
+        continue-on-error: true
+        shell: bash
+        working-directory: project
+        run: if [ -f Cargo.toml ]; then just browser; else uv run playwright install chromium; fi
+      - name: Git Bash
+        continue-on-error: true
+        shell: bash
+        working-directory: project
+        run: |
+          set +e
+          which sh bash cygpath just cargo
+          [ -f pyproject.toml ] && uv sync --extra dev
+          for recipe in lint docs e2e test; do
+            grep -q "^$recipe:" justfile || continue
+            echo "::group::$recipe"; just $recipe; code=$?; echo "::endgroup::"
+            echo "EXIT bash $recipe $code"
+          done
+      - name: Cloned on Windows
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          git -C project add -A; git -C project commit -qm locks
+          git clone -q -c core.autocrlf=true project cloned; cd cloned
+          echo "CRLF files after a clone: $(git ls-files --eol | grep -c w/crlf)"
+          [ -f pyproject.toml ] && uv sync --extra dev -q
+          just lint; echo "EXIT clone lint $?"
+          git status --short | head
