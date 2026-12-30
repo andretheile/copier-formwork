@@ -1,0 +1,7 @@
+{%- if kind == 'service' -%}
+# The Rust image in the Dockerfile has the same version.
+{% endif -%}
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

@@ -6,20 +6,23 @@ Accepted (generated).
 
 ## Context
 
-The project was created from copier-formwork so coding agents start inside a fixed envelope: CI, tests, docs placement, git targeting `{{ integration_branch }}`{% if kind == 'service' %}, and a modular monolith (domain + adapters, not a microservice mesh){% endif %}.
+The project was created from copier-formwork so coding agents start inside a fixed envelope: CI, tests, docs placement, git targeting `{{ integration_branch }}`{% if kind == 'service' %}, and a modular monolith ({% if language == 'rust' %}one program made of crates{% else %}domain + adapters{% endif %}, not a microservice mesh){% endif %}.
 
 ## Decision
 
+- Language: `{{ language }}`
 - Kind: `{{ kind }}`
 - Git host: `{{ git_host }}`
 - Integration branch: `{{ integration_branch }}`
 - Frontend: `{{ frontend }}`
 - Database: `{{ database }}`
-{% if kind == 'service' %}
+{% if language == 'rust' %}
+- Shape: a Cargo workspace. Each crate is a deep module behind a small interface
+{% elif kind == 'service' %}
 - Shape: modular monolith — `domain/` + `adapters/http/`{% if database == 'postgres' %} + `adapters/postgres/`{% endif %}; composition root `api.py`
 {% endif %}
-- Evals: `{{ evals }}`
-
+{% if language == 'python' %}- Evals: `{{ evals }}`
+{% endif %}
 Living architecture lives in `docs/architecture/`. This ADR is not updated when the graph changes; add `0002-…` instead.
 
 ## Consequences

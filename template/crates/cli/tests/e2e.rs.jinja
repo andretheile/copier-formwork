@@ -1,0 +1,23 @@
+//! The program as somebody runs it in a terminal: a file goes in, and what counts is what it prints and how it ends.
+
+use std::io::Write as _;
+use std::process::{Command, Stdio};
+
+/// What the program prints, what it complains about, and whether it says that it went well.
+fn run(input: &str) -> (String, String, bool) {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    program.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    let done = program.wait_with_output().unwrap();
+    (String::from_utf8(done.stdout).unwrap(), String::from_utf8(done.stderr).unwrap(), done.status.success())
+}
+
+#[test]
+fn after_a_trip_everybody_learns_whom_to_pay() {
+    let mistyped = r#"[{ "payer": "Ada", "cent": 3000, "shared_by": ["Ada", "Ben", "Cy"] }]"#;
+    let (printed, complaint, went_well) = run(mistyped);
+    assert!(!went_well && printed.is_empty(), "{printed}");
+    assert!(complaint.contains("unknown field `cent`"), "{complaint}");
+
+    let corrected = mistyped.replace("cent\"", "cents\"");
+    assert_eq!(run(&corrected), ("Ben pays Ada 10.00\nCy pays Ada 10.00\n".to_owned(), String::new(), true));
+}

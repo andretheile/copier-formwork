@@ -1,3 +1,70 @@
+{%- if language == 'rust' -%}
+# The one gate. CI runs it too.
+check: lint e2e test
+
+lint:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# The finished product as its user meets it. Start here.
+{%- if frontend == 'vite' %}
+e2e: page
+    npm --prefix e2e install --no-audit --no-fund
+    npm --prefix e2e test
+{%- elif kind == 'service' %}
+e2e:
+    cargo test --package server --test e2e
+{%- else %}
+e2e:
+    cargo test --workspace --test e2e
+{%- endif %}
+
+# What an end-to-end test cannot show cheaply: the many cases of one rule{% if kind == 'service' %}, and answers no page asks for{% endif %}.
+test:
+    cargo test --workspace
+
+fmt:
+    cargo fmt --all
+{%- if kind == 'service' %}
+
+# The end-to-end tests once more, on the image as it goes to a server. Needs Docker.
+e2e-image:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A name and a port of its own, so that it disturbs neither `just up` nor another run.
+    export COMPOSE_PROJECT_NAME={{ project_name }}-e2e-$$ PORT=0
+    trap 'docker compose logs; docker compose down --rmi local' EXIT
+    docker compose up --build --wait
+    export E2E_BASE_URL="http://127.0.0.1:$(docker compose port app 8000 | sed 's/.*://')"
+    just e2e
+
+up:
+    docker compose up --build
+{%- if frontend == 'vite' %}
+
+# The server with the page as it was last built, on http://127.0.0.1:8000
+run: page
+    WEB_DIR=web/dist cargo run --package server
+
+page:
+    npm --prefix web install --no-audit --no-fund
+    npm --prefix web run build
+
+# The page alone, new with each change you save. It needs `just run` beside it.
+web:
+    npm --prefix web run dev
+
+# The browser for the end-to-end tests, once for each computer and version of Playwright.
+browser:
+    npm --prefix e2e install --no-audit --no-fund
+    cd e2e && npx playwright install --only-shell chromium
+{%- else %}
+
+run:
+    cargo run --package server
+{%- endif %}
+{%- endif %}
+{%- else -%}
 set dotenv-load := false
 
 check:
@@ -31,3 +98,4 @@ web:
     npm --prefix frontend run dev
 {% endif %}
 {% endif %}
+{%- endif %}

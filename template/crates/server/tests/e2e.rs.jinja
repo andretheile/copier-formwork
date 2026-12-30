@@ -1,0 +1,49 @@
+//! The service as another program uses it: the built program on a free port, asked over HTTP.
+
+use std::env;
+use std::io::{BufRead as _, BufReader};
+use std::process::{Child, Command, Stdio};
+
+use serde_json::{Value, json};
+
+struct Service {
+    address: String,
+    program: Option<Child>,
+}
+
+impl Service {
+    /// The one at `E2E_BASE_URL`, or else a new one that ends with the test.
+    fn start() -> Self {
+        if let Ok(address) = env::var("E2E_BASE_URL") {
+            return Self { address, program: None };
+        }
+        let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")).env("PORT", "0").stdout(Stdio::piped()).spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(program.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        let address = line.trim().strip_prefix("listening on ").expect("the program says where it listens").to_owned();
+        Self { address, program: Some(program) }
+    }
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        if let Some(program) = &mut self.program {
+            program.kill().unwrap();
+            program.wait().unwrap();
+        }
+    }
+}
+
+#[test]
+fn friends_send_what_they_paid_and_learn_who_pays_whom() {
+    let service = Service::start();
+    let paid = json!([
+        { "payer": "Ada", "cents": 3000, "shared_by": ["Ada", "Ben", "Cy"] },
+        { "payer": "Ben", "cents": 1001, "shared_by": ["Ada", "Ben"] },
+    ]);
+
+    let mut answer = ureq::post(format!("{}/api/settle", service.address)).send_json(paid).unwrap();
+
+    let payments: Value = answer.body_mut().read_json().unwrap();
+    assert_eq!(payments, json!([{ "from": "Cy", "to": "Ada", "cents": 1000 }, { "from": "Ben", "to": "Ada", "cents": 499 }]));
+}

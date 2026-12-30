@@ -11,6 +11,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+{%- if language == 'rust' %}
+      - run: sudo apt-get update && sudo apt-get install --yes just
+      - run: rustup toolchain install
+      # The lock files are committed, and fit what the project asks for.
+      - run: cargo fetch --locked
+{%- if frontend == 'vite' %}
+      - run: npm --prefix web ci && npm --prefix e2e ci
+      - run: just browser
+{%- endif %}
+      - run: just check
+{%- if kind == 'service' %}
+      - run: just e2e-image
+{%- endif %}
+{%- if frontend == 'vite' %}
+      # What the browser showed when an end-to-end test failed.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: e2e/test-results/
+{%- endif %}
+{%- else %}
       - uses: astral-sh/setup-uv@v4
         with:
           python-version: "{{ python_version }}"
@@ -27,6 +49,7 @@ jobs:
         with:
           name: test-results
           path: test-results/
+{%- endif %}
 {%- endif %}
 {%- if integration_branch == 'dev' %}
 

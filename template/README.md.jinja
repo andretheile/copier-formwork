@@ -4,6 +4,24 @@
 
 ## Quick start
 
+{% if language == 'rust' -%}
+```bash
+{% if frontend == 'vite' %}just browser
+{% endif %}just check
+```
+
+You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.
+
+{% if kind == 'service' -%}
+`just run` starts the server on `http://127.0.0.1:8000`, and `just up` its image in Docker.
+{% elif kind == 'cli' -%}
+```bash
+echo '[{"payer": "Ada", "cents": 3000, "shared_by": ["Ada", "Ben", "Cy"]}]' | cargo run --quiet
+```
+{% else -%}
+`cargo doc --open` shows what the library offers.
+{% endif %}
+{% else -%}
 ```bash
 uv sync --extra dev
 {% if frontend == 'vite' %}uv run playwright install chromium
@@ -34,6 +52,7 @@ uv run python -c "from {{ package_name }} import hello; print(hello())"
 ```
 {% endif %}
 
+{% endif -%}
 ## Documentation
 
 Human and agent maps live in [docs/](docs/README.md). Architecture mermaid is only under `docs/architecture/`. Do not add a root `ARCHITECTURE.md`.

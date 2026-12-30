@@ -1,0 +1,12 @@
+[package]
+name = "settle"
+description = "Who pays whom, so that shared expenses are even"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

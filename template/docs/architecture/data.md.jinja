@@ -4,7 +4,9 @@ Living picture. Update when models or events change. This is the ER/data mermaid
 
 ```mermaid
 flowchart LR
-  {% if kind == 'service' %}
+  {% if language == 'rust' %}
+  expenses[what everybody paid] --> settle[crates/settle] --> payments[who pays whom]
+  {% elif kind == 'service' %}
   {% if frontend == 'vite' %}
   ui[frontend api.ts] --> http[adapters/http]
   {% else %}

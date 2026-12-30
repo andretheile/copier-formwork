@@ -1,0 +1,28 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# What more than one crate may use, at one version for all of them. A crate names it with `workspace = true`.
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+{%- if kind != 'package' %}
+serde_json = "1"
+settle = { path = "crates/settle" }
+{%- endif %}
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+# `pub` means that another crate calls it, and then it has a sentence that says what for.
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+strip = true

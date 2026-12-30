@@ -11,22 +11,39 @@ _message_after_copy: |
     git branch -M main
     git checkout -b dev
   {% endif %}
+  {% if language == 'python' %}
     uv sync --extra dev
+  {% endif %}
     just check
+  {% if language == 'rust' %}
+
+  The first `just check` writes the lock files. Commit them: CI and the image build from them.
+  {% endif %}
 
   Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
 
 project_name:
   type: str
   help: Folder-friendly project name (lowercase, hyphens).
-  default: my-agent-service
+  default: my-service
   validator: "{% if not (project_name | regex_search('^[a-z][a-z0-9-]*$')) %}Must be lowercase letters, digits, and hyphens.{% endif %}"
+
+language:
+  type: str
+  help: What is it written in?
+  # The wizard starts with Rust. Here Python stays the default, because `copier update --defaults` gives this answer to
+  # each project from before the question, and all of those are in Python.
+  choices:
+    "Python": python
+    "Rust": rust
+  default: python
 
 package_name:
   type: str
   help: Python import package name.
   default: "{{ project_name | replace('-', '_') }}"
   validator: "{% if not (package_name | regex_search('^[a-z][a-z0-9_]*$')) %}Must be a valid Python identifier.{% endif %}"
+  when: "{{ language == 'python' }}"
 
 description:
   type: str
@@ -38,9 +55,14 @@ kind:
   type: str
   help: What are you building?
   choices:
-    "Library — an installable Python package": package
+    "Library — for other programs to use": package
+    "Command — a program for the terminal (Rust)":
+      value: cli
+      validator: "{% if language != 'rust' %}Only in Rust.{% endif %}"
     "Service — an HTTP service with Compose and CI": service
-    "Agent — a CLI/worker with a tool registry": agent
+    "Agent — a CLI/worker with a tool registry (Python)":
+      value: agent
+      validator: "{% if language != 'python' %}Only in Python.{% endif %}"
   default: service
 
 git_host:
@@ -64,18 +86,18 @@ frontend:
   help: Browser UI (service only). Talks to the API over HTTP; never to the database.
   choices:
     "None — API only": none
-    "Vite + TypeScript SPA (already wired to the API)": vite
+    "Vite + TypeScript SPA (already wired to the API; with React in a Rust project)": vite
   default: "{% if kind == 'service' %}vite{% else %}none{% endif %}"
   when: "{{ kind == 'service' }}"
 
 database:
   type: str
-  help: Datastore in Compose (service only). The frontend must not get a connection string.
+  help: Datastore in Compose (Python service only). The frontend must not get a connection string.
   choices:
     "None": none
     "PostgreSQL (Docker Compose)": postgres
-  default: "{% if kind == 'service' %}postgres{% else %}none{% endif %}"
-  when: "{{ kind == 'service' }}"
+  default: "{% if kind == 'service' and language == 'python' %}postgres{% else %}none{% endif %}"
+  when: "{{ kind == 'service' and language == 'python' }}"
 
 evals:
   type: str
@@ -84,27 +106,44 @@ evals:
   choices:
     "Off": "off"
     "Pytest": pytest
-  default: pytest
+  default: "{% if language == 'python' %}pytest{% else %}off{% endif %}"
+  when: "{{ language == 'python' }}"
 
 python_version:
   type: str
   help: Python version for the generated project.
   default: "3.12"
   choices: ["3.12", "3.13"]
+  when: "{{ language == 'python' }}"
 
 author_name:
   type: str
-  help: Author name for pyproject.toml.
+  help: Author name for the package and the NOTICE.
   default: "TODO"
 
 _exclude:
+  # A leading slash means the project's root: crates have folders named src and tests too.
+  - "{% if language != 'python' %}/pyproject.toml{% endif %}"
+  - "{% if language != 'python' %}/src{% endif %}"
+  - "{% if language != 'python' %}/tests{% endif %}"
+  - "{% if language != 'rust' %}/Cargo.toml{% endif %}"
+  - "{% if language != 'rust' %}/rust-toolchain.toml{% endif %}"
+  - "{% if language != 'rust' %}/rustfmt.toml{% endif %}"
+  - "{% if language != 'rust' or kind != 'service' or git_host != 'github' %}/deny.toml{% endif %}"
+  - "{% if language != 'rust' %}/crates{% endif %}"
+  - "{% if kind != 'service' %}/crates/server{% endif %}"
+  - "{% if frontend == 'vite' %}/crates/server/tests/e2e.rs{% endif %}"
+  - "{% if kind != 'cli' %}/crates/cli{% endif %}"
+  - "{% if kind != 'package' %}/crates/settle/tests/e2e.rs{% endif %}"
+  - "{% if language != 'rust' or frontend != 'vite' %}/web{% endif %}"
+  - "{% if language != 'rust' or frontend != 'vite' %}/e2e{% endif %}"
   - "{% if git_host != 'github' %}.github{% endif %}"
   - "{% if git_host != 'gitlab' %}.gitlab-ci.yml{% endif %}"
   - "{% if git_host != 'gitlab' %}.gitlab{% endif %}"
   - "{% if kind != 'service' %}docker-compose.yml{% endif %}"
   - "{% if kind != 'service' %}Dockerfile{% endif %}"
   - "{% if kind != 'service' %}.dockerignore{% endif %}"
-  - "{% if kind != 'service' %}.env.example{% endif %}"
+  - "{% if kind != 'service' or language != 'python' %}.env.example{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/api.py{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/settings.py{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/domain{% endif %}"
@@ -115,7 +154,7 @@ _exclude:
   - "{% if database != 'postgres' %}src/{{ package_name }}/adapters/postgres{% endif %}"
   - "{% if database != 'postgres' %}tests/test_database_compose.py{% endif %}"
   - "{% if database != 'postgres' %}tests/test_ready.py{% endif %}"
-  - "{% if frontend != 'vite' %}frontend{% endif %}"
+  - "{% if language != 'python' or frontend != 'vite' %}/frontend{% endif %}"
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/agent.py{% endif %}"
   - "{% if kind == 'package' %}src/{{ package_name }}/registry.py{% endif %}"

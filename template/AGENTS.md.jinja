@@ -4,6 +4,17 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 
 ## Commands
 
+{% if language == 'rust' -%}
+- `just check` — format, lint, all tests. This **is** the PR gate. Do not invent a second runner.
+- `just e2e` — the end-to-end tests{% if frontend == 'vite' %}. They need Node and, once, `just browser`. What a failed one saw is in `e2e/test-results/`{% endif %}
+- `just test` — Cargo's tests alone, for a quick answer while you work
+- `just fmt` — format
+{%- if kind == 'service' %}
+- `just run` — the server on `http://127.0.0.1:8000`{% if frontend == 'vite' %}, with the page as it was last built. `just web` beside it shows each change to the page at once{% endif %}
+- `just up` — the image, in Docker. `just e2e-image` runs the end-to-end tests on it
+{%- endif %}
+
+{% else -%}
 - `just check` — format, lint, all tests. This **is** the PR gate. Do not invent a second runner.
 - `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
 - `just test` — the other tests, for a quick answer while you work
@@ -20,17 +31,49 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 
 If `just` is missing: `uv run ruff format --check src tests && uv run ruff check src tests && uv run pytest`
 
+{% endif -%}
 ## Tests
 
 End-to-end tests matter more than all other tests: only they show that the product works for the person who uses it.
 
-- Each feature, and each fix that a user can notice, comes with an end-to-end test in `tests/e2e/`. Write it first and see it fail for the right reason.
-- It uses the finished product as its user does: {% if frontend == 'vite' %}in a browser, on the whole stack{% elif kind == 'service' %}over HTTP, on the whole stack{% elif kind == 'agent' %}as a command in a terminal, from the installed package{% else %}from a program of its own, with the installed package{% endif %}. Use the fixtures in `tests/e2e/conftest.py`; do not import `{{ package_name }}` there.
+- Each feature, and each fix that a user can notice, comes with an end-to-end test in `{% if language == 'python' %}tests/e2e/{% elif frontend == 'vite' %}e2e/{% elif kind == 'service' %}crates/server/tests/e2e.rs{% elif kind == 'cli' %}crates/cli/tests/e2e.rs{% else %}crates/settle/tests/e2e.rs{% endif %}`. Write it first and see it fail for the right reason.
+- It uses the finished product as its user does: {% if language == 'rust' %}{% if frontend == 'vite' %}in a browser, on the built program with its page{% elif kind == 'service' %}over HTTP, on the built program{% elif kind == 'cli' %}as a command in a terminal, the built program{% else %}from a crate of its own, which sees only what is `pub`{% endif %}.{% else %}{% if frontend == 'vite' %}in a browser, on the whole stack{% elif kind == 'service' %}over HTTP, on the whole stack{% elif kind == 'agent' %}as a command in a terminal, from the installed package{% else %}from a program of its own, with the installed package{% endif %}. Use the fixtures in `tests/e2e/conftest.py`; do not import `{{ package_name }}` there.{% endif %}
 - It replaces nothing of this project and looks at nothing a user cannot see: no mocks, no database queries, no internals. Only a service of somebody else gets a stand-in, at its network address.
 - It tells one story from the user's side, and its name says what they get. {% if frontend == 'vite' %}Find things by what a person reads: role, label, text. {% endif %}Wait for what appears, never for an amount of time.
-- Keep them few and whole. The many cases of one rule belong in a test of that rule in `tests/`. Do not write such a test for what an end-to-end test already shows.
+- Keep them few and whole. The many cases of one rule belong in a test of that rule in {% if language == 'rust' %}its crate's `tests/`{% else %}`tests/`{% endif %}. Do not write such a test for what an end-to-end test already shows.
 - One that fails now and then has a cause, in the product or in the test. Find it: no retry, no skip, no weaker check.
 
+{% if language == 'rust' -%}
+## Modules: deep, with small interfaces
+
+These rules take their ideas from John Ousterhout's book *A Philosophy of Software Design*. A deep module hides much behind little: whoever uses it has to learn less than it does for them.
+
+- A crate in `crates/` is a module, and what is `pub` is its interface. Each `pub` item has a sentence that says what its caller needs to know; `just check` fails without one.
+- Before you add a module, write the call that its user should make. Hide the rest: formats, rounding, the order of steps, retries.
+- Functions that must be called in a certain order become one. A function that only passes its arguments on goes.
+- Define errors out of existence where you can: an answer for every input is better than a case for each caller to handle.
+- Do not ask for a setting that the module can work out itself.
+- Keep each rule, format and limit in one module. Extend a module before you add one. A new crate needs a small interface of its own, or a dependency that no other crate may have.
+{%- if kind != 'package' %}
+- The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.
+{%- endif %}
+
+`crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.
+
+## Layout
+
+- `crates/` — one folder for each module. The compiler lets a crate use only what its `Cargo.toml` names
+{%- if kind == 'service' %}
+- `crates/server/` — the program: settings, {% if frontend == 'vite' %}the API in `src/api.rs`, and the files of the page{% else %}and the API in `src/api.rs`{% endif %}. The only crate that knows HTTP
+{%- elif kind == 'cli' %}
+- `crates/cli/` — the program: reads what it is given, prints, and ends with a code that says how it went
+{%- endif %}
+{%- if frontend == 'vite' %}
+- `web/` — the page. `web/src/api.ts` is its only file that knows the API
+- `e2e/` — the product as its user meets it. Start here
+{%- endif %}
+- `crates/*/tests/` — {% if frontend != 'vite' %}`e2e.rs`: the product as its user meets it, start here. The others: {% endif %}rules with many cases, through what is `pub`
+{% else -%}
 ## Layout
 
 {% if kind == 'service' %}
@@ -48,6 +91,7 @@ End-to-end tests matter more than all other tests: only they show that the produ
 {% endif %}
 - `tests/e2e/` — the product as its user meets it. Start here
 - `tests/` — the other tests: rules with many cases, architecture{% if kind != 'package' %}, registry{% endif %}
+{% endif -%}
 - `docs/architecture/` — **only** place for living mermaid (context, runtime, data, flows)
 - `docs/decisions/` — ADRs; do not edit old mermaid to match new code
 - `docs/runbooks/` — how to run and recover, not architecture
@@ -60,13 +104,16 @@ End-to-end tests matter more than all other tests: only they show that the produ
 {% if integration_branch == 'dev' %}- Open an MR/PR against `main` unless you are merging `dev` → `main`
 {% endif %}- Finish a change without its end-to-end test, or skip, retry or weaken one to get green
 - Skip hooks, force-push shared branches, or commit `.env` / secrets
-- Add a second tools/agents folder; extend the registry
-{% if kind == 'service' %}
+{% if language == 'rust' %}- Allow a lint, or make something `pub`, only to get past the compiler
+{% if kind == 'service' %}- Use `axum` or anything else of HTTP outside `crates/server`
+- Add a second program or service unless the human asked — grow a crate here first
+{% endif %}{% else %}- Add a second tools/agents folder; extend the registry
+{% endif %}{% if kind == 'service' and language == 'python' %}
 - Import anything of this project but `domain` from `domain` (dependencies point inward)
 - Put SQL or `DATABASE_URL` in HTTP adapters or the frontend
 - Add a new deployable microservice unless the human asked — grow a capability here first
 {% endif %}
-{% if frontend == 'vite' %}- Import Python from `frontend/`, or query Postgres (or any database) from the browser
+{% if frontend == 'vite' and language == 'python' %}- Import Python from `frontend/`, or query Postgres (or any database) from the browser
 - Put `DATABASE_URL` or other connection strings in frontend code
 - Serve product HTML from FastAPI; keep `/docs` as the API explorer only
 {% endif %}{% if database == 'postgres' %}- Give the frontend a database driver or a connection string; the API is the only client of Postgres
@@ -95,14 +142,16 @@ gh pr create --base {{ integration_branch }} --fill
 - Models or events → update `docs/architecture/data.md` in the same PR
 - New process, worker, or service → `docs/architecture/runtime.md`
 - New actor or external API → `docs/architecture/context.md`
-{% if kind == 'service' %}
+{% if language == 'rust' %}
+- New capability → its end-to-end test, then a crate in `crates/`{% if kind == 'service' %}, a route in `crates/server/src/api.rs`{% endif %}{% if frontend == 'vite' %} and a function in `web/src/api.ts`{% endif %}{% if kind == 'cli' %}, then its use in `crates/cli`{% endif %}
+{% elif kind == 'service' %}
 - New product capability → `domain/<name>.py` + `adapters/http/<name>.py`, then `include_router` in `adapters/http/router.py`
 {% endif %}
-{% if kind != 'package' %}- New tool → register it in `src/{{ package_name }}/registry.py` and add `tests/test_tool_<name>.py`
-{% endif %}{% if frontend == 'vite' %}- New HTTP route → add it on FastAPI **and** a function in `frontend/src/api.ts` in the same PR
+{% if kind != 'package' and language == 'python' %}- New tool → register it in `src/{{ package_name }}/registry.py` and add `tests/test_tool_<name>.py`
+{% endif %}{% if frontend == 'vite' and language == 'python' %}- New HTTP route → add it on FastAPI **and** a function in `frontend/src/api.ts` in the same PR
 {% endif %}{% if database == 'postgres' %}- Schema or stored shape → `adapters/postgres/` only; update `docs/architecture/data.md`
 {% endif %}- `just check` must pass before you stop
 
 ## Definition of done
 
-An end-to-end test shows the change as its user meets it. `just check` is green. Architecture tests pass. Docs for the change are updated. The MR/PR targets `{{ integration_branch }}`.
+An end-to-end test shows the change as its user meets it. `just check` is green. {% if language == 'python' %}Architecture tests pass. {% endif %}Docs for the change are updated. The MR/PR targets `{{ integration_branch }}`.

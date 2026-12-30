@@ -4,7 +4,21 @@ Living picture. Update when you add a process, worker, or queue.
 
 ```mermaid
 flowchart TB
+  {% if language == 'rust' %}
   {% if kind == 'service' %}
+  {% if frontend == 'vite' %}
+  browser[Browser] -->|"HTTP"| server[crates/server]
+  server -->|"every other path"| page[web/dist]
+  {% else %}
+  client[Client] -->|"HTTP"| server[crates/server]
+  {% endif %}
+  server -->|"/api"| settle[crates/settle]
+  {% elif kind == 'cli' %}
+  terminal[Terminal] --> cli[crates/cli] --> settle[crates/settle]
+  {% else %}
+  program[Another program] --> settle[crates/settle]
+  {% endif %}
+  {% elif kind == 'service' %}
   {% if frontend == 'vite' %}
   browser[Browser]
   web[Vite / nginx]
@@ -29,6 +43,11 @@ flowchart TB
   {% endif %}
 ```
 
+{% if language == 'rust' %}
+{% if kind == 'service' %}
+This is one program on one port. Add a capability as a crate and a route in `crates/server`. Do not add a second service for a new feature unless the human asked.
+{% endif %}
+{% else %}
 {% if kind == 'service' %}
 This is one API process (a modular monolith). Add a capability as `domain/` + `adapters/http/`. Do not add a new Compose service for a new feature unless the human asked.
 {% endif %}
@@ -40,4 +59,5 @@ The SPA lives in `frontend/`. FastAPI does not render it. Compose (`web`) serves
 {% endif %}
 {% if database == 'postgres' %}
 Postgres is a Compose service. Only `adapters/postgres` uses `DATABASE_URL`.
+{% endif %}
 {% endif %}

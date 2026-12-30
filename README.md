@@ -1,8 +1,8 @@
 # Copier Formwork
 
-Copier templates with a mechanical architecture harness, plus a localhost questionnaire so you do not start from a blank folder.
+Copier templates for projects in Rust or Python, plus a localhost questionnaire so you do not start from a blank folder.
 
-Coding agents (Cursor, Claude Code, Codex) get a project that already has `just check`, architecture tests, living mermaid under `docs/architecture/`, and merge requests into `dev`.
+You and your coding agents (Cursor, Claude Code, Codex) get a project that already has one gate (`just check`), an end-to-end test of the finished product, boundaries between modules that a tool holds, and living mermaid under `docs/architecture/`.
 
 ## Quick start
 
@@ -31,25 +31,36 @@ Your own changes stay; where both sides changed the same lines, you get a confli
 
 Projects made with a wizard from before 2026-12-30 name a temporary folder there and cannot be updated as they are. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
 
+## Ideas behind it
+
+- **End-to-end tests come first.** Only they show that the product works for the person who uses it.
+- **Modules are deep, with small interfaces.** This idea and the rules for it in a Rust project's `AGENTS.md` come from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
+- **Rust where it is possible.** The compiler holds the boundaries that Python needs tests for, and a service is one small program in an otherwise empty image. Python stays for work whose libraries are there, and for AI agents.
+
 ## What a generated project includes
 
 - `AGENTS.md` (Claude Code reads `CLAUDE.md` → `@AGENTS.md`)
-- `just check` as the definition of done (ruff + pytest)
-- End-to-end tests that use the finished project as its user does, and rules for coding agents that put them before all other tests: a service's whole stack in a browser or over HTTP, a command or library from its installed package
-- Architecture tests: no root `ARCHITECTURE.md`; mermaid lives in `docs/architecture/`; in a service, `domain/` imports nothing else of the project
-- Registry tests for services/agents (every tool has `tests/test_tool_<name>.py`)
+- `just check` as the definition of done (Rust: rustfmt, Clippy and Cargo's tests; Python: ruff and pytest)
+- End-to-end tests that use the finished project as its user does, and rules for coding agents that put them before all other tests: a service in a browser or over HTTP, a command in a terminal, a library from a program of its own
+- Rust: a crate for each module. The compiler refuses what a crate's `Cargo.toml` does not name, and `just check` refuses a `pub` item without a sentence about it
+- Python: architecture tests. No root `ARCHITECTURE.md`; mermaid lives in `docs/architecture/`; in a service, `domain/` imports nothing else of the project
+- Python: registry tests for services/agents (every tool has `tests/test_tool_<name>.py`)
 - GitHub or GitLab CI, including a job that rejects feature MRs aimed at `main` if you chose `dev`
-- One green example (`hello()`, and an `echo` tool when kind is not a library)
-- Service default: Vite frontend talks only through `frontend/src/api.ts`; Postgres is a Compose service behind FastAPI
-- Service internals: modular monolith — `domain/` (rules) + `adapters/http/` (HTTP) + `adapters/postgres/` (data). Not a microservice mesh.
+- One green example. Rust: who pays whom after a trip, a deep module behind one function. Python: `hello()`, and an `echo` tool when kind is not a library
+- Rust service: one program serves the API and a React page, in one image that `just e2e-image` tests too
+- Python service: Vite frontend talks only through `frontend/src/api.ts`; Postgres is a Compose service behind FastAPI
+- Python service internals: modular monolith — `domain/` (rules) + `adapters/http/` (HTTP) + `adapters/postgres/` (data). Not a microservice mesh.
 
 ## Kinds
 
-| Kind | You get |
-|------|---------|
-| Library | Installable package, smoke test, docs |
-| Service | Modular FastAPI (domain + adapters), Compose, optional Vite SPA, optional Postgres |
-| Agent | Tool registry, CLI, `echo` example |
+| Kind | In Rust | In Python |
+|------|---------|-----------|
+| Library | Workspace of crates | Installable package |
+| Command | Program for the terminal | — |
+| Service | axum, Compose, optional React page | Modular FastAPI (domain + adapters), Compose, optional Vite SPA, optional Postgres |
+| Agent | — | Tool registry, CLI, `echo` example |
+
+The wizard starts with Rust. Copier alone starts with Python, so that an update leaves the projects from before this question as they are.
 
 Copier questions in `copier.yml` are the source of truth. The wizard must keep the same field names.
 
@@ -59,7 +70,7 @@ Copier questions in `copier.yml` are the source of truth. The wizard must keep t
 uv run just check
 ```
 
-End-to-end tests come first here too (`uv run just e2e`): one clicks through the wizard, and others generate a project of each kind and run that project's own checks. They need the network, npm, Docker and, once, `uv run playwright install chromium`. Without npm or Docker the tests that need them are skipped, but not in CI.
+End-to-end tests come first here too (`uv run just e2e`): one clicks through the wizard, and others generate a project of each kind and run that project's own checks. They need the network, Rust, npm, Docker and, once, `uv run playwright install chromium`. Without Rust, npm or Docker the tests that need them are skipped, but not in CI.
 
 `template/` is what Copier renders. `src/copier_formwork/` is the wizard and CLI.
 

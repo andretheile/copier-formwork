@@ -10,6 +10,9 @@ test-results/
 .coverage
 htmlcov/
 .DS_Store
+target/
+node_modules/
+/web/dist/
 .env
 .env.*
 !.env.example
