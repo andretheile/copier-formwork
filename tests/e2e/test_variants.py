@@ -115,6 +115,13 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),
         ("rust-mixed", "crates/dates/src/lib.rs", "{}/meant", "{}/mean"),
+        # The day in Greenwich, which is not always the one where the person is.
+        (
+            "rust-mixed",
+            "web/src/api.ts",
+            "toLocaleDateString('sv')",
+            "toISOString().slice(0, 10)",
+        ),
     ],
 )
 def test_the_end_to_end_tests_find_what_the_others_miss(
@@ -382,6 +389,42 @@ def test_a_new_worker_is_found_by_the_recipes(tmp_path: Path) -> None:
     (worker / "tests" / "test_trips.py").write_text("def test_trips():\n    assert 0\n", "utf-8")
     with pytest.raises(AssertionError, match=r"FAILED tests/test_trips\.py"):
         run(project, "just", "test")
+
+
+def test_a_route_takes_a_large_request_once_it_says_so_as_the_guide_does(tmp_path: Path) -> None:
+    answers = {"language": "rust", "kind": "service", "frontend": "none", "database": "none"}
+    project = generate_project(tmp_path / "large", {**answers, "project_name": "large"})
+    expense = {"payer": "Ada", "cents": 100, "shared_by": ["Ada", "Ben"]}
+    large = tmp_path / "large.json"
+    large.write_text(json.dumps([expense] * 50_000), encoding="utf-8")
+    assert large.stat().st_size > 3_000_000
+
+    def answer() -> str:
+        run(project, "cargo", "build", "--quiet", "--package", "server")
+        command = ["cargo", "run", "--quiet", "--package", "server"]
+        env = {**environment(), "PORT": "0"}
+        with subprocess.Popen(
+            command, cwd=project, env=env, stdout=subprocess.PIPE, text=True
+        ) as program:
+            try:
+                assert program.stdout
+                address = program.stdout.readline().removeprefix("listening on ").strip()
+                sent = ["--data-binary", f"@{large}", "--header", "content-type: application/json"]
+                return run(
+                    project, "curl", "--silent", "--show-error", *sent, f"{address}/api/settle"
+                )
+            finally:
+                program.terminate()
+
+    assert "length limit exceeded" in answer()
+
+    guide = (project / "AGENTS.md").read_text(encoding="utf-8")
+    (limit,) = re.findall(r"`post\(\w+\)(\.layer\(.+?\))`", guide)
+    api = project / "crates" / "server" / "src" / "api.rs"
+    text = api.read_text(encoding="utf-8").replace("post(settle)", f"post(settle){limit}")
+    text = text.replace("extract::State;", "extract::{DefaultBodyLimit, State};")
+    api.write_text(text, encoding="utf-8")
+    assert json.loads(answer()) == [{"from": "Ben", "to": "Ada", "cents": 2_500_000}]
 
 
 @pytest.mark.parametrize(

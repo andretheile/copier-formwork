@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Page, expect
 from projects import ask, generate, in_docker, run
 
 QUESTION = {"words": "vor drei Tagen", "today": "2026-03-02"}
@@ -15,9 +16,9 @@ UNDERSTOOD = (200, {"day": "2026-02-27"})
 
 
 def test_without_its_worker_a_service_does_all_else(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, page: Page, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    project = generate("rust-api", tmp_path)
+    project = generate("rust-mixed", tmp_path)
     with in_docker(project, monkeypatch) as address:
 
         def all_else_works() -> None:
@@ -43,6 +44,17 @@ def test_without_its_worker_a_service_does_all_else(
             all_else_works()
             for request in waiting:
                 request.result(timeout=10)
+
+        # Whoever is at the page sees that it takes a moment, then why, and can go on with all else.
+        page.goto(address)
+        page.get_by_label("Day in words").fill(QUESTION["words"])
+        page.get_by_role("button", name="Find day").click()
+        expect(page.get_by_role("status")).to_have_text("One moment…")
+        for label, text in {"Paid by": "Ada", "Amount": "30", "Shared by": "Ada, Ben"}.items():
+            page.get_by_label(label).fill(text)
+        page.get_by_role("button", name="Add expense").click()
+        expect(page.get_by_text("Ben pays Ada 15.00")).to_be_visible(timeout=1000)
+        expect(page.get_by_role("status")).to_contain_text("Try again later", timeout=10_000)
 
         # The runbook says how to find out, and what to do.
         runbook = (project / "docs" / "runbooks" / "README.md").read_text(encoding="utf-8")

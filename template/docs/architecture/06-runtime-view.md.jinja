@@ -81,20 +81,40 @@ The payments are worked out for each answer and never stored, so that they alway
 
 ```mermaid
 sequenceDiagram
+{%- if frontend == 'vite' %}
+  actor person as Person
+  participant web
+{%- else %}
   actor program as Another program
+{%- endif %}
   participant server as crates/server
   participant dates as crates/dates
   participant worker as workers/dates
+{%- if frontend == 'vite' %}
+  person->>web: a day in words
+  web->>server: POST /api/day with the words
+{%- else %}
   program->>server: POST /api/day with the words
+{%- endif %}
   server->>dates: meant(question)
   dates->>worker: POST /meant
   alt it answers within five seconds
     worker-->>dates: the day, or null
     dates-->>server: the day, or none
+{%- if frontend == 'vite' %}
+    server-->>web: the same
+    web-->>person: the day, or that nobody can tell
+{%- else %}
     server-->>program: the same
+{%- endif %}
   else it is away, or hangs
     dates-->>server: away, and why
+{%- if frontend == 'vite' %}
+    server-->>web: 503, try again later
+    web-->>person: the same words
+{%- else %}
     server-->>program: 503, try again later
+{%- endif %}
   end
 ```
 

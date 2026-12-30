@@ -1,11 +1,13 @@
 {% if database == 'none' -%}
 import { type SubmitEvent, useState } from 'react'
 
-import { type Expense, type Payment, settle } from './api'
+{% if worker == 'python' %}import { Day } from './Day'
+{% endif %}import { type Expense, type Payment, settle } from './api'
 {%- else -%}
 import { type SubmitEvent, useEffect, useState } from 'react'
 
-import { type Group, add, load } from './api'
+{% if worker == 'python' %}import { Day } from './Day'
+{% endif %}import { type Group, add, load } from './api'
 {%- endif %}
 
 const money = (cents: number) => (cents / 100).toFixed(2)
@@ -98,6 +100,9 @@ export function App() {
           </ul>
         </>
       )}
+{%- if worker == 'python' %}
+      <Day />
+{%- endif %}
     </main>
   )
 }
