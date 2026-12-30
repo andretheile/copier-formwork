@@ -29,7 +29,6 @@ flowchart TB
 {%- if database == 'postgres' %}
   settings --> postgres["adapters/postgres"]
 {%- endif %}
-  registry["registry.py"] --> tools["tools"]
 {%- if native in ['rust', 'both'] %}
   http --> names["parts/names, in Rust"]
 {%- endif %}
@@ -76,7 +75,6 @@ flowchart TB
 {%- if database == 'postgres' %}
 | `src/{{ package_name }}/adapters/postgres/` | What is stored | SQL, the driver and `DATABASE_URL` |
 {%- endif %}
-| `src/{{ package_name }}/tools/` | What an agent may do, listed in `registry.py` | How each tool does it |
 {%- if native in ['rust', 'both'] %}
 | `parts/names/` | Which of the known names somebody meant. In Rust, because it looks at every letter of every name | How the nearness of two names is counted |
 {%- endif %}

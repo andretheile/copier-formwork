@@ -6,7 +6,7 @@ To start a project with it, follow [README.md](README.md#for-coding-agents). Thi
 
 ## Commands
 
-- `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, Rust, a C++ compiler, npm and, once, `uv run playwright install chromium`
+- `just check` — ruff, ty and pytest; `uv run --extra dev just check` if `just` is not installed. Needs Docker, Rust, a C++ compiler, npm and, once, `uv run playwright install chromium`
 - `just e2e` — the end-to-end tests; `just test` — the others, for a quick answer while you work
 - `just scan` — Trivy: known holes, secrets, mistakes in Dockerfiles. Needs Docker
 - `just durations` — when the groups that CI splits the tests into are no longer about even

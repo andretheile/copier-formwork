@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / PACKAGE
 
 # Folders that only group modules. Every other one is a module, and needs an interface.
-GROUPS{% if kind == 'service' %} = {"adapters", "domain", "tools"}{% elif kind == 'agent' %} = {"tools"}{% else %}: set[str] = set(){% endif %}
+GROUPS{% if kind == 'service' %} = {"adapters", "domain"}{% elif kind == 'agent' %} = {"tools"}{% else %}: set[str] = set(){% endif %}
 {%- if kind == 'service' %}
 
 DOMAIN = SRC / "domain"
@@ -46,6 +46,12 @@ def _interface(folder: Path) -> set[str]:
     init = folder / "__init__.py"
     for node in ast.parse(init.read_text(encoding="utf-8")).body if init.is_file() else []:
         if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == "__all__":
+            return set(ast.literal_eval(node.value))
+        if (
+            isinstance(node, ast.AnnAssign)
+            and ast.unparse(node.target) == "__all__"
+            and node.value is not None
+        ):
             return set(ast.literal_eval(node.value))
     return set()
 

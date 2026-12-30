@@ -39,6 +39,7 @@ dev = [
     "pytest-split>=0.10",
     "rust-just>=1.40",
     "ruff>=0.7.0",
+    "ty>=1.0.0",
 ]
 
 [build-system]
@@ -67,7 +68,7 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = [
-    "ignore:Using `httpx` with `starlette.testclient`:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient`:Warning",
 ]
 
 [tool.ruff]

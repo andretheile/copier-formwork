@@ -30,6 +30,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     page.get_by_label("Name").fill("first-tool")
     expect(page.get_by_label("Folder")).to_have_value("~/projects/first-tool")
     page.get_by_label("Folder").fill(str(tmp_path / "used"))
+    page.get_by_label("Description").fill("Tracks shared expenses.")
+    page.get_by_label("Author").fill("Ada Lovelace")
     # Rust is chosen from the start, and an answer that only one language has goes with it.
     expect(page.get_by_role("radio", name="Rust", exact=True)).to_be_checked()
     expect(page.get_by_role("radio", name="SQLite")).to_be_checked()
@@ -38,6 +40,9 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("Python")
         expect(page.get_by_role("radio", name="Service")).to_be_checked()
         expect(page.get_by_role("radio", name="Postgres")).to_be_checked()
+        expect(page.get_by_role("radio", name="No evals")).to_be_checked()
+        choose("AI agent")
+        expect(page.get_by_role("radio", name="With evals")).to_be_checked()
         choose("Rust and C++")
         choose("No evals")
     choose(kind)
@@ -45,10 +50,13 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("alert")).to_contain_text("not empty")
 
-    page.get_by_label("Folder").fill(str(tmp_path / "my first tool"))
+    target = tmp_path / "my first tool"
+    page.get_by_label("Folder").fill(str(target))
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("heading", name="Project created")).to_be_visible()
 
+    assert "Tracks shared expenses." in (target / "README.md").read_text(encoding="utf-8")
+    assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
     run_steps(tmp_path, page.locator("pre").inner_text())
 
 
@@ -100,6 +108,8 @@ def test_the_downloaded_answers_make_the_same_project(
     page: Page, wizard: str, tmp_path: Path
 ) -> None:
     page.goto(wizard)
+    page.get_by_label("Description").fill('Says "hi" to C:\\new people')
+    page.get_by_label("Author").fill('Ada "Countess" Lovelace')
     page.get_by_role("radio", name="Python").check()
     page.get_by_role("radio", name="No evals").check()
     with page.expect_download() as download:

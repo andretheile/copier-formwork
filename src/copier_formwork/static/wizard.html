@@ -24,13 +24,13 @@
       color: var(--ink);
       font: 1rem/1.45 system-ui, sans-serif;
     }
-    main { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
-    h1 { font-size: 1.6rem; margin: 0 0 1.5rem; outline: none; }
+    main { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.5rem; margin: 0 0 1rem; outline: none; }
     h2 { font-size: 1rem; margin: 0 0 0.8rem; color: var(--chosen); }
     code, pre { font: 0.9rem/1.6 ui-monospace, monospace; }
 
     /* The help stands in a column of its own, so that nothing moves when it changes. */
-    form { position: relative; display: grid; gap: 1rem; padding-right: 28rem; min-height: 24rem; }
+    form { position: relative; display: grid; gap: 0.65rem; padding-right: 28rem; min-height: 24rem; }
     .row { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; align-items: center; }
     .title { font-weight: 600; }
     .now .title { color: var(--chosen); }
@@ -52,7 +52,7 @@
 
     input[type="text"] {
       width: 100%;
-      padding: 0.5rem 0.7rem;
+      padding: 0.4rem 0.65rem;
       border: 1px solid var(--line);
       border-radius: 0.4rem;
       background: var(--field);
@@ -60,14 +60,14 @@
       font: inherit;
     }
     .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-    .choices label { position: relative; padding: 0.5rem 0.9rem; border-radius: 0.4rem; background: var(--soft); cursor: pointer; }
+    .choices label { position: relative; padding: 0.4rem 0.85rem; border-radius: 0.4rem; background: var(--soft); cursor: pointer; }
     .choices label:has(:checked) { background: var(--chosen); color: var(--on-chosen); }
     .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     :focus-visible, .choices label:has(:focus-visible) { outline: 2px solid var(--chosen); outline-offset: 2px; }
 
-    .end { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.6rem 0 0 10rem; }
+    .end { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.4rem 0 0 10rem; }
     button {
-      padding: 0.6rem 0;
+      padding: 0.5rem 0;
       border: 0;
       border-radius: 0.4rem;
       background: none;
@@ -75,11 +75,14 @@
       font: inherit;
       cursor: pointer;
     }
-    button.next { min-width: 9.5rem; padding: 0.6rem 1.1rem; background: var(--ink); color: var(--page); }
+    button.next { min-width: 9.5rem; padding: 0.5rem 1.1rem; background: var(--ink); color: var(--page); }
     button:disabled { cursor: default; opacity: 0.6; }
-    [role="alert"] { flex-basis: 100%; min-height: 1.45em; margin: 0.6rem 0 0; color: var(--wrong); }
+    [role="alert"] { flex-basis: 100%; min-height: 1.45em; margin: 0.4rem 0 0; color: var(--wrong); }
     pre { overflow: auto; padding: 1.25rem 1.5rem; border-radius: 0.6rem; background: var(--soft); }
 
+    @media (pointer: coarse) {
+      input[type="text"], .choices label, button.next { min-height: 2.75rem; }
+    }
     @media (max-width: 62rem) {
       form { padding: 0 0 18rem; }
       .help { position: fixed; inset: auto 0 0; width: auto; max-height: 18rem; overflow: auto; border-radius: 0; }
@@ -109,6 +112,18 @@
         <input type="text" id="destination" name="destination" value="~/projects/my-service" required
           autocomplete="off" spellcheck="false" aria-describedby="help-folder" />
         <div class="help" id="help-folder"><h2>Folder</h2><p>A folder on this computer that is new or empty. <code>~</code> is your home folder.</p></div>
+      </div>
+
+      <div class="row">
+        <label class="title" for="description">Description</label>
+        <input type="text" id="description" name="description" autocomplete="off" aria-describedby="help-description" />
+        <div class="help" id="help-description"><h2>Description</h2><p>One sentence for the README and package metadata. Leave empty for the default.</p></div>
+      </div>
+
+      <div class="row">
+        <label class="title" for="author_name">Author</label>
+        <input type="text" id="author_name" name="author_name" autocomplete="name" aria-describedby="help-author" />
+        <div class="help" id="help-author"><h2>Author</h2><p>Your name or organization, for the license, NOTICE and package metadata. Leave empty to fill it in later.</p></div>
       </div>
 
       <div class="row" role="radiogroup" aria-labelledby="title-language" aria-describedby="help-language">
@@ -215,16 +230,16 @@
       <div class="row" role="radiogroup" aria-labelledby="title-evals" aria-describedby="help-evals" data-if="language=python">
         <span class="title" id="title-evals">Evals</span>
         <div class="choices">
-          <label><input type="radio" name="evals" value="pytest" checked />With evals</label>
-          <label><input type="radio" name="evals" value="off" />No evals</label>
+          <label><input type="radio" name="evals" value="off" checked />No evals</label>
+          <label><input type="radio" name="evals" value="pytest" />With evals</label>
         </div>
         <div class="help" id="help-evals">
           <h2>Evals</h2>
           <dl>
-            <dt>With evals</dt>
-            <dd>A folder for tests that rate how good the answers of a language model are.</dd>
             <dt>No evals</dt>
             <dd>When no language model is involved.</dd>
+            <dt>With evals</dt>
+            <dd>A folder for tests that rate how good the answers of a language model are.</dd>
           </dl>
         </div>
       </div>
@@ -264,7 +279,7 @@
       </div>
 
       <div class="end">
-        <button class="next">Create project</button>
+        <button type="submit" class="next">Create project</button>
         <button type="button" id="download">Download answers</button>
         <p role="alert"></p>
       </div>
@@ -285,13 +300,17 @@
     const create = form.querySelector(".next");
     const problem = form.querySelector("[role=alert]");
     const { project_name: projectName, destination: folder } = form.elements;
+    let evalsChosen = false;
 
-    function showWhatFits() {
+    function showWhatFits(event) {
       // A chosen answer that only the other language has gives way to the first one that fits.
       for (const { parentElement: chosen } of form.querySelectorAll("label[data-if] > :checked")) {
         const answers = [...chosen.parentElement.children];
         if (!fits(chosen)) answers.find((answer) => !answer.dataset.if || fits(answer)).control.checked = true;
       }
+      // Evals follow the kind (on for an AI agent, off otherwise) until somebody picks one.
+      if (event && event.target.name === "evals") evalsChosen = true;
+      if (!evalsChosen) form.elements.evals.value = form.elements.kind.value === "agent" ? "pytest" : "off";
       for (const element of form.querySelectorAll("[data-if]")) element.hidden = !fits(element);
       for (const input of form.querySelectorAll("input")) input.disabled = input.closest("[hidden]") !== null;
     }
@@ -341,8 +360,8 @@
     function downloadAnswers() {
       const lines = ["# uvx copier copy --defaults --data-file formwork-answers.yml gh:andretheile/copier-formwork <folder>"];
       for (const [question, answer] of new FormData(form)) {
-        // Quoted, because YAML reads a bare off as false.
-        if (question !== "destination") lines.push(`${question}: "${answer}"`);
+        // JSON strings are valid YAML, keep bare off from becoming false, and escape quotes and backslashes.
+        if (question !== "destination" && answer !== "") lines.push(`${question}: ${JSON.stringify(answer)}`);
       }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/yaml" }));
