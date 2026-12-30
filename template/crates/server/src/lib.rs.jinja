@@ -5,6 +5,9 @@ mod settings;
 mod web;
 
 use axum::Router;
+{%- if worker == 'python' %}
+use dates::Dates;
+{%- endif %}
 {%- if database != 'none' %}
 use storage::Storage;
 {%- endif %}
@@ -14,7 +17,7 @@ pub use settings::{Settings, Wrong};
 {% if database == 'none' -%}
 /// Everything the server answers.
 pub fn app(settings: &Settings) -> Router {
-    let api = api::routes(settings.web.clone());
+    let api = api::routes(settings.web.clone(){% if worker == 'python' %}, Dates::at(&settings.dates_url){% endif %});
     match &settings.web {
         Some(folder) => api.merge(web::routes(folder)),
         None => api,
@@ -24,7 +27,7 @@ pub fn app(settings: &Settings) -> Router {
 /// Everything the server answers, once its database is open.
 pub async fn app(settings: &Settings) -> Result<Router, storage::Error> {
     let storage = Storage::open(&settings.database_url).await?;
-    let api = api::routes(storage, settings.web.clone());
+    let api = api::routes(storage, settings.web.clone(){% if worker == 'python' %}, Dates::at(&settings.dates_url){% endif %});
     Ok(match &settings.web {
         Some(folder) => api.merge(web::routes(folder)),
         None => api,

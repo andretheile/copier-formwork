@@ -35,7 +35,7 @@ jobs:
       # One failure does not hide the others.
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8]
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +45,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --extra dev
       - run: uv run playwright install --only-shell chromium
-      - run: uv run pytest --splits ${{ strategy.job-total }} --group ${{ matrix.group }} --splitting-algorithm least_duration --durations 5
+      - run: uv run pytest --splits ${{ strategy.job-total }} --group ${{ matrix.group }} --splitting-algorithm least_duration --durations 0 --durations-min 5
 
   # The one check to require on GitHub. It runs after a failure too: GitHub counts a skipped check as passed.
   check:

@@ -1,5 +1,5 @@
 {%- if language == 'rust' -%}
-# One image for all of it: a static program{% if frontend == 'vite' %} and its page{% endif %}, and nothing else.
+# One image for all of it: {% if native == 'cpp' %}the program{% if frontend == 'vite' %}, its page{% endif %} and what C++ needs{% else %}a static program{% if frontend == 'vite' %} and its page{% endif %}{% endif %}, and nothing else.
 {%- if frontend == 'vite' %}
 
 FROM node:24-alpine AS page
@@ -10,9 +10,16 @@ COPY web/ ./
 RUN npm run build
 {%- endif %}
 
+{% if native == 'cpp' -%}
+# Debian, because that is where most C++ libraries are at home. rust-toolchain.toml has the same version of Rust, but
+# stays out of this stage: rustup would fetch the tools for development too.
+FROM rust:1.101.0-slim-trixie AS program
+RUN apt-get update && apt-get install --yes --no-install-recommends cmake g++ make && rm -rf /var/lib/apt/lists
+{%- else -%}
 # Alpine, because its C library is linked into the program. rust-toolchain.toml has the same version of Rust, but stays
 # out of this stage: rustup would fetch the tools for development too.
 FROM rust:1.101.0-alpine3.23 AS program
+{%- endif %}
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
@@ -21,7 +28,7 @@ RUN cargo build --release --locked --package server
 RUN mkdir /data
 {%- endif %}
 
-FROM scratch
+FROM {% if native == 'cpp' %}gcr.io/distroless/cc-debian13{% else %}scratch{% endif %}
 ENV HOST=0.0.0.0 PORT=8000{% if frontend == 'vite' %} WEB_DIR=/web{% endif %}
 COPY --from=program /src/target/release/{{ project_name }} /{{ project_name }}
 {%- if frontend == 'vite' %}

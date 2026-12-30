@@ -75,6 +75,31 @@ The server keeps nothing between two requests. An expense that makes no sense, s
 {%- else -%}
 The payments are worked out for each answer and never stored, so that they always fit the expenses. An expense that makes no sense, such as one of less than nothing, is refused before it is stored.
 {%- endif %}
+{%- if worker == 'python' %}
+
+## Somebody says a day in their own words
+
+```mermaid
+sequenceDiagram
+  actor program as Another program
+  participant server as crates/server
+  participant dates as crates/dates
+  participant worker as workers/dates
+  program->>server: POST /api/day with the words
+  server->>dates: meant(question)
+  dates->>worker: POST /meant
+  alt it answers within five seconds
+    worker-->>dates: the day, or null
+    dates-->>server: the day, or none
+    server-->>program: the same
+  else it is away, or hangs
+    dates-->>server: away, and why
+    server-->>program: 503, try again later
+  end
+```
+
+Everything else goes on without the worker, so nothing waits for it at the start, and `/api/ready` does not ask for it. Once it is back it is asked again.
+{%- endif %}
 
 ## It starts, and is asked whether it is well
 

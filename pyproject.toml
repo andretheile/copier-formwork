@@ -1,6 +1,6 @@
 [project]
 name = "copier-formwork"
-version = "0.7.0"
+version = "0.8.0"
 description = "Start a Rust or Python project that is ready for real work: a Copier template with a wizard in your browser."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -33,6 +33,8 @@ copier-formwork = "copier_formwork.cli:main"
 [project.optional-dependencies]
 dev = [
     "actionlint-py>=1.7",
+    # actionlint looks into the scripts of a workflow only when it finds this one.
+    "shellcheck-py>=0.11",
     "httpx>=0.27.0",
     "pytest>=8.0.0",
     "pytest-playwright>=0.7.0",

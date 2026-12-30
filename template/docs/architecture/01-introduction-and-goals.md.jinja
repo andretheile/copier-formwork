@@ -5,7 +5,7 @@
 {{ description }}
 
 {% if language == 'rust' -%}
-So far it has one capability, the example that came with the template: it {% if database != 'none' %}keeps what friends paid, and {% endif %}works out who pays whom, so that shared expenses are even.
+{% if native == 'none' and worker == 'none' %}So far it has one capability, the example that came with the template: it{% else %}So far it has the examples that came with the template: it{% endif %}{% if database != 'none' %} keeps what friends paid, and{% endif %} works out who pays whom, so that shared expenses are even.{% if native == 'cpp' %} It measures the ground that outlines cover together.{% endif %}{% if worker == 'python' %} It understands which day somebody means, such as "vor drei Tagen".{% endif %}
 {%- else -%}
 {% if native == 'none' %}So far it has one capability, the example that came with the template: it greets by name{% if database != 'none' %} and keeps a guest book{% endif %}.{% else %}So far it has the examples that came with the template: it greets by name{% if database != 'none' %}, keeps a guest book{% endif %}{% if native == 'both' %}, finds the known name that somebody meant,{% elif native == 'rust' %} and finds the known name that somebody meant{% endif %}{% if native in ['cpp', 'both'] %} and measures the ground that outlines cover together{% endif %}.{% endif %}
 {%- endif %}

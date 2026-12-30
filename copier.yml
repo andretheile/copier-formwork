@@ -8,45 +8,48 @@ _message_after_copy: |
     git add -A
     git commit -m "Initial commit from copier-formwork"
     git branch -M main
-  {% if integration_branch == 'dev' %}
+  {%- if integration_branch == 'dev' %}
     git checkout -b dev
-  {% endif %}
-  {% if language == 'python' %}
+  {%- endif %}
+  {%- if language == 'python' %}
     uv sync --extra dev
-  {% endif %}
-  {% if frontend == 'vite' %}
+  {%- endif %}
+  {%- if frontend == 'vite' %}
     {% if language == 'rust' %}just browser{% else %}uv run playwright install chromium{% endif %}
-  {% endif %}
+  {%- endif %}
     just check
-  {% if language == 'rust' %}
+  {%- if language == 'rust' %}
 
   The first `just check` writes the lock files. Commit them: CI{% if kind == 'service' %} and the image build{% else %} builds{% endif %} from them.
-  {% else %}
+  {%- else %}
 
   `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
-  {% endif %}
+  {%- endif %}
 
   `AGENTS.md` says how to work here, and how to replace the example. Push `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} once to a new, empty repository. From then on, changes go into `{{ integration_branch }}` with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
 
-  In Python, CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
+  {%- if language == 'python' %}
 
-  In Python, `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+  CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
 
-  {% if language == 'python' and kind == 'service' %}
+  `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+  {%- endif %}
+  {%- if language == 'python' and kind == 'service' %}
+
   Since version 0.6.0 only an agent comes with `registry.py` and `tools/`. A service from before still has them, and `just check` fails until you decide. If you do not use them:
 
     git rm -r src/{{ package_name }}/registry.py src/{{ package_name }}/tools tests/test_registry.py tests/test_tool_echo.py
 
   If you do, add `"tools"` to `GROUPS` in `tests/test_microarchitecture.py`, and a line for them to chapter 5 of `docs/architecture/`.
-  {% endif %}
+  {%- endif %}
+  {%- if language == 'python' and database == 'postgres' %}
 
-  {% if language == 'python' and database == 'postgres' %}
   Since version 0.7.0 `adapters/storage/` takes the place of `adapters/postgres/`, and the files that came with that are gone. If you have tables of your own there, they can stay beside the new ones until you move them. Bring the folder back, then name it in `STORAGE` in `tests/test_microarchitecture.py` and in chapter 5 of `docs/architecture/`:
 
     git checkout HEAD -- src/{{ package_name }}/adapters/postgres
-  {% endif %}
+  {%- endif %}
 
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
@@ -133,14 +136,29 @@ database:
 
 native:
   type: str
-  help: A part in another language (Python only), for what Python is too slow for or only a C++ library can do.
+  help: A part in another language, for what only a C++ library can do or, in a Python project, for what Python is too slow for.
   choices:
-    "None — Python only": none
-    "Rust — for fast code of your own": rust
+    "None": none
+    "Rust — for fast code of your own (in Python)":
+      value: rust
+      validator: "{% if language != 'python' %}Only in Python: in Rust all of it is fast.{% endif %}"
     "C++ — for work that sits in a C++ library": cpp
-    "Rust and C++ — a part in each": both
+    "Rust and C++ — a part in each (in Python)":
+      value: both
+      validator: "{% if language != 'python' %}Only in Python: in Rust all of it is fast.{% endif %}"
   default: none
-  when: "{{ language == 'python' }}"
+
+worker:
+  type: str
+  help: A second program beside a Rust service, for work that only a Python library can do, such as a language model or a document's text.
+  choices:
+    "None": none
+    "Python — with an image and packages of its own":
+      value: python
+      # Without this, `--data worker=python` would get through although nobody is asked.
+      validator: "{% if language != 'rust' or kind != 'service' %}Only for a service in Rust.{% endif %}"
+  default: none
+  when: "{{ language == 'rust' and kind == 'service' }}"
 
 evals:
   type: str
@@ -166,6 +184,19 @@ trivy:
   default: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
   when: false
 
+images_to_scan:
+  # Never asked. How many images hold more than what the files say: a system, or what is installed in it. The one of a
+  # plain Rust service is a static program and nothing else.
+  type: int
+  default: "{% if kind != 'service' %}0{% elif language == 'python' %}{{ 2 if frontend == 'vite' else 1 }}{% else %}{{ 2 if worker == 'python' else 1 if native == 'cpp' else 0 }}{% endif %}"
+  when: false
+
+clang_format:
+  # Never asked. Another version may want other line breaks, so a project without a lock file for it names one here.
+  type: str
+  default: "23.1.8"
+  when: false
+
 author_name:
   type: str
   help: Author name for the package and the NOTICE.
@@ -180,7 +211,7 @@ _exclude:
   - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rust-toolchain.toml{% endif %}"
   - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rustfmt.toml{% endif %}"
   - "{% if native not in ['cpp', 'both'] %}/.clang-format{% endif %}"
-  - "{% if native == 'none' %}/parts{% endif %}"
+  - "{% if native == 'none' or language != 'python' %}/parts{% endif %}"
   - "{% if native not in ['rust', 'both'] %}/parts/names{% endif %}"
   - "{% if native not in ['cpp', 'both'] %}/parts/area{% endif %}"
   - "{% if native not in ['rust', 'both'] %}/src/{{ package_name }}/adapters/http/names.py{% endif %}"
@@ -196,6 +227,12 @@ _exclude:
   - "{% if language != 'rust' or kind != 'service' or git_host != 'github' %}/deny.toml{% endif %}"
   - "{% if language != 'rust' %}/crates{% endif %}"
   - "{% if kind != 'service' %}/crates/server{% endif %}"
+  - "{% if native != 'cpp' %}/crates/area{% endif %}"
+  - "{% if kind != 'package' %}/crates/area/tests/e2e.rs{% endif %}"
+  - "{% if native != 'cpp' %}/e2e/area.spec.ts{% endif %}"
+  - "{% if worker == 'none' %}/crates/dates{% endif %}"
+  - "{% if worker == 'none' %}/workers{% endif %}"
+  - "{% if worker == 'none' %}/e2e/dates.spec.ts{% endif %}"
   - "{% if database == 'none' %}/crates/storage{% endif %}"
   - "{% if frontend == 'vite' %}/crates/server/tests/e2e.rs{% endif %}"
   - "{% if kind != 'cli' %}/crates/cli{% endif %}"

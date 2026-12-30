@@ -1,3 +1,23 @@
+{%- macro scan_image() %}{%- if images_to_scan %}
+
+# The same for the image{% if images_to_scan > 1 %}s{% endif %} that go{% if images_to_scan == 1 %}es{% endif %} to a server, with all that is installed in {% if images_to_scan > 1 %}them{% else %}it{% endif %}.
+scan-image:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A name of its own, so that it does not touch what `just up` built.
+    export COMPOSE_PROJECT_NAME={{ project_name }}-scan
+    trap 'docker compose down --rmi local' EXIT
+    docker compose build
+    images=$(docker compose config --images | grep "^$COMPOSE_PROJECT_NAME-")
+    # Through a pipe: whoever holds Docker's socket holds the computer, and a scanner does not need that.
+    failed=0
+    for image in $images; do
+        look="cat > /tmp/$image.tar && trivy image --input /tmp/$image.tar"
+        docker save "$image" | docker run --rm --interactive --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src --entrypoint sh {{ trivy }} -c "$look" || failed=1
+    done
+    exit $failed
+{%- endif %}
+{%- endmacro -%}
 {%- if language == 'rust' -%}
 {% if database == 'postgres' -%}
 # What Compose reads from `.env`, such as DB_PASSWORD, holds for the recipes too.
@@ -10,20 +30,34 @@ check: lint docs e2e test
 lint:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
+{%- if native == 'cpp' %}
+    uvx clang-format@{{ clang_format }} --dry-run -Werror crates/*/src/*.cpp crates/*/src/*.h
+{%- endif %}
+{%- if worker == 'python' %}
+    for worker in workers/*/; do (cd $worker && uv run ruff format --check . && uv run ruff check . && uv run ty check .) || exit 1; done
+{%- endif %}
+{%- if worker == 'python' %}
+
+# Each crate and worker has its line among the building blocks, and each line its folder.
+docs:
+    @for part in crates/*/ workers/*/; do grep -qF "| \`$part\` |" docs/architecture/05-building-blocks.md || { echo "docs/architecture/05-building-blocks.md has no line for $part"; exit 1; }; done
+    @grep -oE '^\| `(crates|workers)/[^`]*' docs/architecture/05-building-blocks.md | cut -c4- | while read -r part; do test -d "$part" || { echo "docs/architecture/05-building-blocks.md has a line for $part, which is gone"; exit 1; }; done
+{%- else %}
 
 # Each crate has its line among the building blocks, and each line its crate.
 docs:
     @for crate in crates/*/; do grep -qF "| \`$crate\` |" docs/architecture/05-building-blocks.md || { echo "docs/architecture/05-building-blocks.md has no line for $crate"; exit 1; }; done
     @grep -o '^| `crates/[^`]*' docs/architecture/05-building-blocks.md | cut -c4- | while read -r crate; do test -d "$crate" || { echo "docs/architecture/05-building-blocks.md has a line for $crate, which is gone"; exit 1; }; done
+{%- endif %}
 
 # The finished product as its user meets it. Start here.
 {%- if frontend == 'vite' %}
 e2e: page
     npm --prefix e2e install --no-audit --no-fund
-    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}DATABASE_URL="sqlite:$(mktemp -d)/e2e.db" {% endif %}npm --prefix e2e test
+    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}DATABASE_URL="sqlite:$(mktemp -d)/e2e.db" {% endif %}{% if worker == 'python' %}just with-workers {% endif %}npm --prefix e2e test
 {%- elif kind == 'service' %}
 e2e:
-    {% if database == 'postgres' %}just with-postgres {% endif %}cargo test --package server --test e2e
+    {% if database == 'postgres' %}just with-postgres {% endif %}{% if worker == 'python' %}just with-workers {% endif %}cargo test --package server --test e2e
 {%- else %}
 e2e:
     cargo test --workspace --test e2e
@@ -31,7 +65,27 @@ e2e:
 
 # What an end-to-end test cannot show cheaply: the many cases of one rule{% if kind == 'service' %}, and answers no page asks for{% endif %}.
 test:
-    {% if database == 'postgres' %}just with-postgres {% endif %}cargo test --workspace
+    {% if database == 'postgres' %}just with-postgres {% endif %}{% if worker == 'python' and frontend != 'vite' %}just with-workers {% endif %}cargo test --workspace
+{%- if worker == 'python' %}
+    for worker in workers/*/; do (cd $worker && uv run pytest -q) || exit 1; done
+
+# Runs a command with each worker beside it, and says where it is: `workers/dates` in DATES_URL. The image that
+# `just e2e-image` tests has its own.
+[private]
+with-workers +command:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "${E2E_BASE_URL:-}" ]; then
+        trap 'kill $(jobs -p)' EXIT
+        for worker in workers/*/; do
+            port=$(uv run --quiet --directory $worker python -c 'import socket; free = socket.create_server(("127.0.0.1", 0)); print(free.getsockname()[1])')
+            uv run --directory $worker uvicorn main:app --port $port --log-level warning &
+            until (: > "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do kill -0 $!; sleep 0.1; done
+            export "$(basename $worker | tr a-z- A-Z_)_URL=http://127.0.0.1:$port"
+        done
+    fi
+    {% raw %}{{ command }}{% endraw %}
+{%- endif %}
 {%- if language == 'rust' and database == 'postgres' %}
 
 # Runs a command with an empty Postgres that is gone afterwards, and says in DATABASE_URL where it is. It takes the one
@@ -52,11 +106,18 @@ with-postgres +command:
 
 fmt:
     cargo fmt --all
+{%- if native == 'cpp' %}
+    uvx clang-format@{{ clang_format }} -i crates/*/src/*.cpp crates/*/src/*.h
+{%- endif %}
+{%- if worker == 'python' %}
+    for worker in workers/*/; do (cd $worker && uv run ruff format . && uv run ruff check --fix .) || exit 1; done
+{%- endif %}
 
 # Known holes in what the project uses, secrets in its files, mistakes in its Dockerfiles. trivy.yaml says how strict.
 # Needs Docker.
 scan:
     docker run --rm --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src {{ trivy }} fs .
+{{- scan_image() }}
 {%- if kind == 'service' %}
 
 # The end-to-end tests once more, on the image as it goes to a server. Needs Docker.
@@ -81,9 +142,9 @@ up:
 run: page
 {%- if database == 'postgres' %}
     docker compose up --wait db
-    DATABASE_URL="postgres://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/app" WEB_DIR=web/dist cargo run --package server
+    DATABASE_URL="postgres://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/app" WEB_DIR=web/dist {% if worker == 'python' %}just with-workers {% endif %}cargo run --package server
 {%- else %}
-    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}WEB_DIR=web/dist cargo run --package server
+    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}WEB_DIR=web/dist {% if worker == 'python' %}just with-workers {% endif %}cargo run --package server
 {%- endif %}
 
 page:
@@ -105,11 +166,11 @@ browser:
 # The server on http://127.0.0.1:8000. Its Postgres runs in Docker and keeps what is stored.
 run:
     docker compose up --wait db
-    DATABASE_URL="postgres://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/app" cargo run --package server
+    DATABASE_URL="postgres://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/app" {% if worker == 'python' %}just with-workers {% endif %}cargo run --package server
 {%- else %}
 
 run:
-    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}cargo run --package server
+    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}{% if worker == 'python' %}just with-workers {% endif %}cargo run --package server
 {%- endif %}
 {%- endif %}
 {%- endif %}
@@ -176,25 +237,7 @@ test:
 # Needs Docker.
 scan:
     docker run --rm --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src {{ trivy }} fs .
-{%- if kind == 'service' %}
-
-# The same for the image{% if frontend == 'vite' %}s{% endif %} that go{% if frontend != 'vite' %}es{% endif %} to a server, with all that is installed in {% if frontend == 'vite' %}them{% else %}it{% endif %}.
-scan-image:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # A name of its own, so that it does not touch what `just up` built.
-    export COMPOSE_PROJECT_NAME={{ project_name }}-scan
-    trap 'docker compose down --rmi local' EXIT
-    docker compose build
-    images=$(docker compose config --images | grep "^$COMPOSE_PROJECT_NAME-")
-    # Through a pipe: whoever holds Docker's socket holds the computer, and a scanner does not need that.
-    failed=0
-    for image in $images; do
-        look="cat > /tmp/$image.tar && trivy image --input /tmp/$image.tar"
-        docker save "$image" | docker run --rm --interactive --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src --entrypoint sh {{ trivy }} -c "$look" || failed=1
-    done
-    exit $failed
-{%- endif %}
+{{- scan_image() }}
 {%- if evals != 'off' %}
 
 # Exit code 5 is pytest's "no tests collected": no evals yet is not a failure.

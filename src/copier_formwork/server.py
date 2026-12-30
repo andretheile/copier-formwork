@@ -48,9 +48,11 @@ def copier_answers(payload: dict[str, Any]) -> dict[str, Any]:
     if "kind" in data and data["kind"] != "service":
         data["frontend"] = "none"
         data["database"] = "none"
+        data["worker"] = "none"
     if data.get("language") == "rust":
-        data["native"] = "none"
         data["evals"] = "off"
+    else:
+        data.pop("worker", None)
     return data
 
 

@@ -16,10 +16,16 @@ workflow:
 {%- if language == 'rust' %}
   image: rust:1.101.0-slim-trixie
   before_script:
-    - apt-get update -qq && apt-get install -yqq just
+    - apt-get update -qq && apt-get install -yqq just{% if native == 'cpp' %} cmake g++{% endif %}{% if native == 'cpp' or worker == 'python' %} pipx{% endif %}
     - rustup toolchain install
+{%- if native == 'cpp' or worker == 'python' %}
+    - pipx install uv && export PATH="$PATH:/root/.local/bin"
+{%- endif %}
     # The lock files are committed, and fit what the project asks for.
     - cargo fetch --locked
+{%- if worker == 'python' %}
+    - for worker in workers/*/; do uv sync --locked --directory "$worker" || exit 1; done
+{%- endif %}
 {%- else %}
   image: python:{{ python_version }}-slim-trixie
   before_script:
@@ -112,7 +118,7 @@ scan:
   script:
     - trivy fs .
   allow_failure: true
-{%- if language == 'python' and kind == 'service' %}
+{%- if images_to_scan %}
 
 scan-image:
   extends: .docker

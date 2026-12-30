@@ -47,12 +47,28 @@ def test_agent_kind_drops_frontend_and_database() -> None:
     assert answers["database"] == "none"
 
 
-@pytest.mark.parametrize(("language", "kind"), [("rust", "agent"), ("python", "cli")])
-def test_a_kind_that_the_language_does_not_have_is_refused(
-    language: str, kind: str, tmp_path: Path
+@pytest.mark.parametrize(
+    "answers",
+    [
+        {"language": "rust", "kind": "agent"},
+        {"language": "python", "kind": "cli"},
+        {"language": "rust", "native": "rust"},
+        {"language": "rust", "native": "both"},
+    ],
+)
+def test_an_answer_that_the_language_does_not_have_is_refused(
+    answers: dict[str, str], tmp_path: Path
 ) -> None:
     with pytest.raises(ValueError, match="Only in"):
-        generate_project(tmp_path / "x", {"project_name": "x", "language": language, "kind": kind})
+        generate_project(tmp_path / "x", {"project_name": "x", **answers})
+
+
+@pytest.mark.parametrize("answers", [{"language": "python"}, {"language": "rust", "kind": "cli"}])
+def test_only_a_service_in_rust_gets_a_worker(answers: dict[str, str], tmp_path: Path) -> None:
+    project = tmp_path / "x"
+    generate_project(project, {"project_name": "x", "worker": "python", **answers})
+    assert "worker" not in yaml.safe_load((project / ".copier-answers.yml").read_text("utf-8"))
+    assert not (project / "workers").exists()
 
 
 def test_an_empty_answer_leaves_the_default_to_copier() -> None:

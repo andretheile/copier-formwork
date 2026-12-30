@@ -118,3 +118,34 @@ fn a_missing_database_is_named() {
     assert!(wrong.to_string().starts_with("DATABASE_URL must say where the database is"), "{wrong}");
 }
 {%- endif %}
+{%- if native == 'cpp' %}
+
+#[tokio::test]
+async fn a_client_is_told_what_is_wrong_with_a_corner() {
+    let request = Request::post("/api/covered").header("content-type", "application/json");
+    let request = request.body(Body::from(r#"{"outlines":[[[0,0],[1e9,0],[0,1]]]}"#)).unwrap();
+    let (status, body) = answer(api(), request).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body.contains("1000000"), "{body}");
+}
+{%- endif %}
+{%- if worker == 'python' %}
+
+#[tokio::test]
+async fn without_the_worker_only_its_own_work_waits() {
+    // Nothing listens on this port.
+    let settings = Settings { dates_url: "http://127.0.0.1:9".to_owned(), ..api() };
+    let request = Request::post("/api/day").header("content-type", "application/json");
+    let request = request.body(Body::from(r#"{"words":"yesterday","today":"2026-03-02"}"#)).unwrap();
+    let (status, body) = answer(settings.clone(), request).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(body.contains("at the moment"), "{body}");
+    assert_eq!(get(settings, "/api/ready").await.0, StatusCode::OK);
+}
+
+#[test]
+fn a_worker_without_an_address_is_named() {
+    let wrong = Settings::read(|name| (name == "DATES_URL").then(|| "dates:8000".to_owned())).unwrap_err();
+    assert!(wrong.to_string().starts_with("DATES_URL must be an address"), "{wrong}");
+}
+{%- endif %}

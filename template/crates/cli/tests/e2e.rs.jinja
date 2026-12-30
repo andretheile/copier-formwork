@@ -4,8 +4,8 @@ use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 /// What the program prints, what it complains about, and whether it says that it went well.
-fn run(input: &str) -> (String, String, bool) {
-    let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+fn run({% if native == 'cpp' %}arguments: &[&str], {% endif %}input: &str) -> (String, String, bool) {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")){% if native == 'cpp' %}.args(arguments){% endif %}.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     program.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
     let done = program.wait_with_output().unwrap();
     (String::from_utf8(done.stdout).unwrap(), String::from_utf8(done.stderr).unwrap(), done.status.success())
@@ -14,10 +14,22 @@ fn run(input: &str) -> (String, String, bool) {
 #[test]
 fn after_a_trip_everybody_learns_whom_to_pay() {
     let mistyped = r#"[{ "payer": "Ada", "cent": 3000, "shared_by": ["Ada", "Ben", "Cy"] }]"#;
-    let (printed, complaint, went_well) = run(mistyped);
+    let (printed, complaint, went_well) = run({% if native == 'cpp' %}&[], {% endif %}mistyped);
     assert!(!went_well && printed.is_empty(), "{printed}");
     assert!(complaint.contains("unknown field `cent`"), "{complaint}");
 
     let corrected = mistyped.replace("cent\"", "cents\"");
-    assert_eq!(run(&corrected), ("Ben pays Ada 10.00\nCy pays Ada 10.00\n".to_owned(), String::new(), true));
+    assert_eq!(run({% if native == 'cpp' %}&[], {% endif %}&corrected), ("Ben pays Ada 10.00\nCy pays Ada 10.00\n".to_owned(), String::new(), true));
 }
+{%- if native == 'cpp' %}
+
+#[test]
+fn a_person_learns_what_two_sheets_cover() {
+    let sheets = "[[[0, 0], [2, 0], [2, 1], [0, 1]], [[1, 0], [3, 0], [3, 1], [1, 1]]]";
+    assert_eq!(run(&["covered"], sheets), ("3\n".to_owned(), String::new(), true));
+
+    let (printed, complaint, went_well) = run(&["covered"], "[[[0, 0], [1e9, 0], [0, 1]]]");
+    assert!(!went_well && printed.is_empty(), "{printed}");
+    assert!(complaint.contains("1000000"), "{complaint}");
+}
+{%- endif %}
