@@ -70,7 +70,9 @@ impl Storage {
 
     /// Whether the database answers now.
     pub async fn is_ready(&self) -> bool {
-        sqlx::query("SELECT id FROM expense LIMIT 1").fetch_optional(&self.0).await.is_ok()
+        // A table that is there whatever you store.
+        let query = "SELECT version FROM _sqlx_migrations LIMIT 1";
+        sqlx::query(query).fetch_optional(&self.0).await.is_ok()
     }
 }
 

@@ -45,6 +45,7 @@ A Python project can have parts in Rust, for fast code of your own, and in C++, 
 - **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there.
 - **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code.
 - **A look at known holes.** [Trivy](https://trivy.dev) checks packages, files and images in CI, and on your computer with `just scan`.
+- **A licence.** Each project starts under the Apache License 2.0. Put your own in place of `LICENSE` and `NOTICE` if it is not meant to be open.
 - **A small example** that goes through all parts. Remove it when your own first part stands.
 
 ## Update a project

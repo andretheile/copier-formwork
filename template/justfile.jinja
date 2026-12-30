@@ -1,4 +1,9 @@
 {%- if language == 'rust' -%}
+{% if database == 'postgres' -%}
+# What Compose reads from `.env`, such as DB_PASSWORD, holds for the recipes too.
+set dotenv-load
+
+{% endif -%}
 # The one gate. CI runs the same recipes, side by side.
 check: lint docs e2e test
 
@@ -109,7 +114,12 @@ run:
 {%- endif %}
 {%- endif %}
 {%- else -%}
+{% if database == 'postgres' -%}
+# What Compose reads from `.env`, such as DB_PASSWORD, holds for the recipes too.
+set dotenv-load
+{%- else -%}
 set dotenv-load := false
+{%- endif %}
 
 # The one gate. CI runs the same recipes, side by side.
 check: lint test e2e

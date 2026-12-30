@@ -66,7 +66,7 @@ just run
 
 - `http://127.0.0.1:8000/health` answers while the process lives, `/ready` when all that it needs is there, and `/docs` shows the API.
 {%- if frontend == 'vite' %}
-- `just web` beside it shows the page on `http://127.0.0.1:5173`, new with each change. It passes `/api` on to the API.
+- `just web` beside it shows the page on `http://127.0.0.1:5173`, new with each change. It passes `/api` on to the API, and needs [Node](https://nodejs.org) 22.12 or newer.
 {%- endif %}
 
 | Setting | Without it | What it is |
@@ -80,12 +80,22 @@ just run
 
 ## Image{% if frontend == 'vite' %}s{% endif %}
 
-`just up` builds and starts all of it: {% if frontend == 'vite' %}the page on `http://127.0.0.1:8080` and {% endif %}the API on `http://127.0.0.1:8000`.
+`just up` builds and starts all of it: {% if frontend == 'vite' %}the page on `http://127.0.0.1:8080` and {% endif %}the API on `http://127.0.0.1:8000`. A file `.env` changes the ports and the rest: `.env.example` shows what there is.
 {%- if database == 'postgres' %}
 
 `DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
 {%- endif %}
 {%- endif %}
+{%- endif %}
+{%- if kind == 'service' %}
+
+## On a server
+
+```bash
+docker compose up --build --detach
+```
+
+It goes on when you leave, and starts again with the machine. The same command brings a newer version of the code. [Chapter 7](../architecture/07-deployment-view.md) says what has to stand in front of it.
 {%- endif %}
 {%- if database != 'none' %}
 {%- set program = 'app' if language == 'rust' else 'api' %}

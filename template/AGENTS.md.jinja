@@ -82,18 +82,18 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 - Do not add a name to `__all__`, take its `_` away or ignore a lint only to get past `just check`. It says that something crosses a border.
 - Keep each rule, format and limit in one module. Extend a module before you add one. When a file grows too long, make it a folder of the same name with the same interface: its callers stay as they are.
 {%- if kind == 'service' %}
-- `adapters/http/` only translates between HTTP and the rules: no rule stands there.
+- `adapters/http/` only translates between HTTP and the rules. It says what a request has to look like, such as how long a name may be. No other rule stands there.
 {%- endif %}
 
 {% if database != 'none' -%}
-`adapters/storage/` shows a deep module: four calls, and behind them the driver, the tables, and what happens when the database is slow or gone. It stays, with your tables in place of the guest book. `hello` only shows where a rule goes, so remove it once your own first module stands.
+`adapters/storage/` shows a deep module: four calls, and behind them the driver, the tables, and what happens when the database is slow or gone. It stays, with your tables in place of the guest book: while nobody stores anything that has to last, change `0001_guest.sql` itself, and delete the database that you tried it with. `hello` only shows where a rule goes, so remove it once your own first module stands.
 {%- else -%}
 `hello` only shows where a module goes. It is too small to be a good one, so remove it once your own first module stands.
 {%- endif %}
 
 {% endif -%}
 {% if language == 'rust' -%}
-`crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.{% if database != 'none' %} `crates/storage` stays, with your tables in place of the expenses.{% endif %}
+`crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.{% if database != 'none' %} `crates/storage` stays, with your tables in place of the expenses: while nobody stores anything that has to last, change its first migration itself, and delete the database that you tried it with.{% endif %}
 
 ## Layout
 
@@ -131,7 +131,7 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 ## Layout
 {% if kind == 'service' %}
 - `src/{{ package_name }}/api.py` — composition root: {% if database != 'none' %}opens the storage, {% endif %}CORS, include routers. No route handlers
-- `src/{{ package_name }}/domain/` — product rules. Imports nothing else of this project, no FastAPI and no database driver, so that a rule can be tested and moved without them
+- `src/{{ package_name }}/domain/` — product rules. Imports nothing else of this project, no FastAPI and no database driver, so that a rule can be tested and moved without them. All others may import it
 - `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain{% if database != 'none' %}{% if native != 'none' %},{% else %} and{% endif %} the storage{% endif %}{% if native != 'none' %} and the parts{% endif %}
 {%- if database != 'none' %}
 - `src/{{ package_name }}/adapters/storage/` — what is stored. The only place that knows the database, and `just check` refuses its driver anywhere else. `storage.py` says what the product does, such as `add`, and no SQL or row gets out. `database.py` is all that differs from one database to the other: so a switch stays in there

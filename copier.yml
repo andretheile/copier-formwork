@@ -7,8 +7,8 @@ _message_after_copy: |
     git init
     git add -A
     git commit -m "Initial commit from copier-formwork"
-  {% if integration_branch == 'dev' %}
     git branch -M main
+  {% if integration_branch == 'dev' %}
     git checkout -b dev
   {% endif %}
   {% if language == 'python' %}
@@ -26,7 +26,7 @@ _message_after_copy: |
   `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
   {% endif %}
 
-  `AGENTS.md` says how to work here, and how to replace the example. Changes go into {{ integration_branch }} with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
+  `AGENTS.md` says how to work here, and how to replace the example. Push `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} once to a new, empty repository. From then on, changes go into `{{ integration_branch }}` with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
 
@@ -211,6 +211,7 @@ _exclude:
   - "{% if kind != 'service' %}Dockerfile{% endif %}"
   - "{% if kind != 'service' %}.dockerignore{% endif %}"
   - "{% if kind != 'service' or language != 'python' %}.env.example{% endif %}"
+  - "{% if language != 'python' %}.python-version{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/api.py{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/settings.py{% endif %}"
   - "{% if kind != 'service' %}src/{{ package_name }}/domain{% endif %}"

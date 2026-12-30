@@ -31,8 +31,18 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
         without = rust and answers["database"] != "postgres"
         run(project, "just", "check" if without else "lint" if rust else "test")
         pytest.skip("Docker is not running: no end-to-end test of the image")
+    # A password of one's own, where Compose reads it, holds for the recipes too.
+    password = "DB_PASSWORD=a1b2c3\n"
+    if name == "service-data":
+        (project / ".env").write_text(password, encoding="utf-8")
     run(project, "just", "check")
+    if not rust:
+        # The version that CI and the image take, not the newest one on this computer.
+        used = run(project, "uv", "run", "python", "--version")
+        assert f"Python {answers.get('python_version', '3.12')}." in used
     if rust and answers["kind"] == "service":
+        if answers["database"] == "postgres":
+            (project / ".env").write_text(password, encoding="utf-8")
         run(project, "just", "e2e-image")
     if answers.get("evals") == "pytest":
         run(project, "just", "eval")

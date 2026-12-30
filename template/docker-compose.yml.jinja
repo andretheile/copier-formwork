@@ -49,7 +49,7 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     environment:
-      CORS_ORIGINS: http://localhost:5173,http://localhost:8080
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
       {%- if database == 'postgres' %}
       DATABASE_URL: postgresql://app:${DB_PASSWORD:-app}@db:5432/{{ package_name }}
       {%- elif database == 'sqlite' %}
@@ -66,9 +66,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
-    {%- if database != 'none' %}
     restart: unless-stopped
-    {%- endif %}
 {% if frontend == 'vite' %}
   web:
     build: ./frontend
@@ -82,6 +80,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+    restart: unless-stopped
 {% endif %}
 {% if database == 'postgres' %}
   db:

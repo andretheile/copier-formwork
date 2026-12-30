@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from copier_formwork.paths import template_root
 from copier_formwork.server import copier_answers, generate_project, question_keys
@@ -109,6 +110,16 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert (dest / "tests" / "test_frontend_boundary.py").is_file()
     assert (dest / "tests" / "test_database_compose.py").is_file()
     assert (dest / "tests" / "test_storage.py").is_file()
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+@pytest.mark.parametrize("database", ["none", "sqlite", "postgres"])
+def test_a_service_starts_again_with_its_machine(
+    language: str, database: str, tmp_path: Path
+) -> None:
+    project = generate_project(tmp_path / "x", _base(language=language, database=database))
+    compose = yaml.safe_load((project / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert {part["restart"] for part in compose["services"].values()} == {"unless-stopped"}
 
 
 def test_generate_package_github(tmp_path: Path) -> None:

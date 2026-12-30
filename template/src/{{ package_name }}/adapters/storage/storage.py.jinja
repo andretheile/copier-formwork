@@ -36,7 +36,8 @@ class Storage:
     async def is_ready(self) -> bool:
         """Whether the database answers now."""
         try:
-            await self._database.run("SELECT id FROM guest LIMIT 1")
+            # A table that is there whatever you store.
+            await self._database.run("SELECT name FROM migration LIMIT 1")
         except Exception:  # Whatever it is, the database cannot be used.
             return False
         return True

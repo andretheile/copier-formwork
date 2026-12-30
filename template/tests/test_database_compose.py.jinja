@@ -10,4 +10,4 @@ def test_compose_runs_postgres_behind_the_api() -> None:
     # Until somebody sets a password, everybody knows it: the port is open to this computer only.
     assert '"127.0.0.1:${DB_PORT:-5432}:5432"' in compose
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
-    assert "DATABASE_URL=" in env_example
+    assert "DB_PASSWORD=" in env_example

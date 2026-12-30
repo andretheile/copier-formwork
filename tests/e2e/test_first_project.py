@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Browser, Page, expect
-from projects import run_steps
+from projects import run, run_steps
 
 from copier_formwork.paths import template_root
 
@@ -48,6 +48,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("No evals")
     choose(kind)
     choose("GitHub")
+    branch = "main" if kind == "Service" else "dev"
+    choose("main" if kind == "Service" else "dev, then main")
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("alert")).to_contain_text("not empty")
 
@@ -59,6 +61,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     assert "Tracks shared expenses." in (target / "README.md").read_text(encoding="utf-8")
     assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
     run_steps(tmp_path, page.locator("pre").inner_text())
+    assert run(target, "git", "branch", "--show-current").strip() == branch
+    run(target, "git", "rev-parse", "main")
 
 
 def test_the_wizard_explains_each_answer_that_copier_takes(page: Page, wizard: str) -> None:

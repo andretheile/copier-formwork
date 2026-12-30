@@ -20,6 +20,13 @@ def test_everybody_sees_who_was_here_before(page: Page, browser: Browser, addres
         their_page = somebody_else.new_page()
         their_page.goto(address)
         expect(their_page.get_by_role("listitem").get_by_text("Ben")).to_be_visible()
+
+
+def test_a_name_of_spaces_is_refused_before_it_is_sent(page: Page, address: str) -> None:
+    page.goto(address)
+    page.get_by_label("Name").fill("   ")
+    page.get_by_role("button", name="Greet").click()
+    expect(page.locator("input:invalid")).to_be_visible()
 {%- endif %}
 
 

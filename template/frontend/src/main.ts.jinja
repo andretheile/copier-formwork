@@ -11,7 +11,7 @@ app.innerHTML = `
     <form>
       <label>
         Name
-        <input name="name" autocomplete="given-name" required />
+        <input name="name" autocomplete="given-name" required{% if database != 'none' %} maxlength="100" pattern=".*\\S.*" title="A name, not only spaces"{% endif %} />
       </label>
       <button>Greet</button>
     </form>
