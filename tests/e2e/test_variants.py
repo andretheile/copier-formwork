@@ -217,6 +217,14 @@ def test_a_python_module_says_what_its_caller_needs_to_know(tmp_path: Path) -> N
             'def _bad() -> None:\n    covered("not outlines")\n',
             "invalid-argument-type",
         ),
+        # SQL that is put together from what somebody typed.
+        (
+            "service-sqlite",
+            "src/service_sqlite/adapters/storage/storage.py",
+            "async def _bad(database: Database, name: str) -> None:\n"
+            "    await database.run(f\"DELETE FROM guest WHERE name = '{name}'\")\n",
+            "invalid-argument-type",
+        ),
     ],
 )
 def test_ty_catches_type_errors_in_python_and_native_stubs(

@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
-from typing import Any
+from typing import Any, LiteralString
 
 # How many seconds a call waits for a database that is busy.
 PATIENCE = 5
@@ -24,7 +24,7 @@ class Database:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, url: str) -> AsyncIterator[Database]:
+    async def open(cls, url: str) -> AsyncGenerator[Database]:
         """Opens the file that `url` names, and runs the migrations that it has not seen."""
         path = url.removeprefix("sqlite:")
         # This connection only stays open. Without one, SQLite would tidy up after each call.
@@ -34,8 +34,11 @@ class Database:
             _migrate(connection)
             yield cls(path, threads)
 
-    async def run(self, sql: str, *values: object) -> list[tuple[Any, ...]]:
-        """Runs one statement and gives its rows. `$1` in it stands for the first value."""
+    async def run(self, sql: LiteralString, *values: object) -> list[tuple[Any, ...]]:
+        """Runs one statement and gives its rows. `$1` in it stands for the first value.
+
+        `just check` refuses SQL that is put together from values: it could do anything.
+        """
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._threads, self._run, sql, values)
 
@@ -68,10 +71,10 @@ def _migrate(connection: sqlite3.Connection) -> None:
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, LiteralString
 
 from psycopg import AsyncConnection, AsyncRawCursor
 from psycopg_pool import AsyncConnectionPool
@@ -88,7 +91,7 @@ class Database:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, url: str) -> AsyncIterator[Database]:
+    async def open(cls, url: str) -> AsyncGenerator[Database]:
         """Connects to the server at `url`, and runs the migrations that it has not seen."""
         pool = AsyncConnectionPool(
             url,
@@ -105,8 +108,11 @@ class Database:
                 await _migrate(connection)
             yield cls(pool)
 
-    async def run(self, sql: str, *values: object) -> list[tuple[Any, ...]]:
-        """Runs one statement and gives its rows. `$1` in it stands for the first value."""
+    async def run(self, sql: LiteralString, *values: object) -> list[tuple[Any, ...]]:
+        """Runs one statement and gives its rows. `$1` in it stands for the first value.
+
+        `just check` refuses SQL that is put together from values: it could do anything.
+        """
         work = asyncio.ensure_future(self._run(sql, values))
         done, _ = await asyncio.wait({work}, timeout=PATIENCE)
         if not done:
@@ -116,7 +122,7 @@ class Database:
             raise TimeoutError("the database does not answer")
         return work.result()
 
-    async def _run(self, sql: str, values: tuple[object, ...]) -> list[tuple[Any, ...]]:
+    async def _run(self, sql: LiteralString, values: tuple[object, ...]) -> list[tuple[Any, ...]]:
         async with self._pool.connection() as connection:
             cursor = await connection.execute(sql, values)
             return await cursor.fetchall() if cursor.description else []
@@ -130,6 +136,6 @@ async def _migrate(connection: AsyncConnection) -> None:
     seen = {name for (name,) in await cursor.fetchall()}
     for file in sorted(Path(__file__).with_name("migrations").glob("*.sql")):
         if file.name not in seen:
-            await connection.execute(file.read_text(encoding="utf-8"))
+            await connection.execute(file.read_bytes())
             await connection.execute("INSERT INTO migration VALUES ($1)", (file.name,))
 {%- endif %}

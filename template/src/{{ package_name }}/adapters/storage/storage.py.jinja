@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from {{ package_name }}.adapters.storage.database import Database
@@ -17,7 +17,7 @@ class Storage:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, url: str) -> AsyncIterator[Storage]:
+    async def open(cls, url: str) -> AsyncGenerator[Storage]:
         """Opens the database at `url` and brings its tables up to date.
 
         {% if database == 'sqlite' %}`sqlite:app.db` is a file in this folder. One that is missing is made.{% else %}It looks like `postgresql://user:password@host/name`.{% endif %}

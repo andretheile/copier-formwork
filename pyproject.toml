@@ -1,6 +1,6 @@
 [project]
 name = "copier-formwork"
-version = "0.6.0"
+version = "0.7.0"
 description = "Start a Rust or Python project that is ready for real work: a Copier template with a wizard in your browser."
 readme = "README.md"
 license = { text = "Apache-2.0" }

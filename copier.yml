@@ -43,7 +43,7 @@ _message_after_update: |
   {% endif %}
 
   {% if language == 'python' and database == 'postgres' %}
-  Since version 0.6.0 `adapters/storage/` takes the place of `adapters/postgres/`, and the files that came with that are gone. If you have tables of your own there, they can stay beside the new ones until you move them. Bring the folder back, then name it in `STORAGE` in `tests/test_microarchitecture.py` and in chapter 5 of `docs/architecture/`:
+  Since version 0.7.0 `adapters/storage/` takes the place of `adapters/postgres/`, and the files that came with that are gone. If you have tables of your own there, they can stay beside the new ones until you move them. Bring the folder back, then name it in `STORAGE` in `tests/test_microarchitecture.py` and in chapter 5 of `docs/architecture/`:
 
     git checkout HEAD -- src/{{ package_name }}/adapters/postgres
   {% endif %}
