@@ -78,6 +78,14 @@ def test_what_is_stored_lasts_and_comes_back_from_a_backup(running: tuple[Path, 
     # It can be written to as well.
     assert _ask(f"{trip}/expenses", _paid("Ben"))[1]["expenses"] == [_paid("Ada"), _paid("Ben")]
 
+    # Many write at once, and nothing gets lost.
+    with ThreadPoolExecutor(50) as people:
+        many = [
+            people.submit(_ask, f"{api}/groups/many/expenses", _paid("Ada")) for _ in range(500)
+        ]
+        assert {written.result()[0] for written in many} == {200}
+    assert len(_ask(f"{api}/groups/many")[1]["expenses"]) == 500
+
     if "db" in run(project, "docker", "compose", "config", "--services").split():
         run(project, "docker", "compose", "stop", "db")
         assert _ask(f"{api}/ready")[0] == 503
