@@ -1,0 +1,5 @@
+"""What is stored. Nobody else knows which database it is in, its SQL or its tables."""
+
+from {{ package_name }}.adapters.storage.storage import Storage
+
+__all__ = ["Storage"]

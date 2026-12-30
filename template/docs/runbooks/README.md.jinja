@@ -43,44 +43,6 @@ just run
 
 `DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
 {%- endif %}
-{%- if database != 'none' %}
-
-## Back up and restore
-
-{% if database == 'sqlite' -%}
-A copy is whole only while nobody writes, so the program stops for a moment:
-
-```bash
-docker compose stop app
-docker compose cp app:/data/. - > backup.tar
-docker compose start app
-```
-
-To go back to it. This deletes what is stored now:
-
-```bash
-docker compose down --volumes
-docker compose up --no-start
-docker compose cp - app:/data < backup.tar
-docker compose up --detach
-```
-{%- else -%}
-The program can go on meanwhile:
-
-```bash
-docker compose exec -T db pg_dump --username app app > backup.sql
-```
-
-To go back to it. This deletes what is stored now:
-
-```bash
-docker compose down --volumes
-docker compose up --wait db
-docker compose exec -T db psql --username app --quiet --single-transaction --set ON_ERROR_STOP=1 app < backup.sql
-docker compose up --detach
-```
-{%- endif %}
-{%- endif %}
 {%- endif %}
 {%- else -%}
 ```bash
@@ -96,28 +58,84 @@ uv sync --extra dev
 {% if kind == 'service' %}
 The end-to-end tests in `just check` start the whole stack, so Docker must run.
 {% endif %}{% if kind == 'service' %}
-{% if frontend == 'vite' %}
-API and SPA without Compose (two terminals):
+## Run
 
 ```bash
-uv run uvicorn {{ package_name }}.api:app --reload
-just web
+just run
 ```
 
-Vite proxies `/api` to `http://127.0.0.1:8000`. Open `http://127.0.0.1:5173`.
-{% endif %}
+- `http://127.0.0.1:8000/health` answers while the process lives, `/ready` when all that it needs is there, and `/docs` shows the API.
+{%- if frontend == 'vite' %}
+- `just web` beside it shows the page on `http://127.0.0.1:5173`, new with each change. It passes `/api` on to the API, and needs [Node](https://nodejs.org) 22.12 or newer.
+{%- endif %}
 
-Full stack:
+| Setting | Without it | What it is |
+|---------|------------|------------|
+| `CORS_ORIGINS` | Port 5173 and 8080 on this computer | The addresses of other pages that may call the API, with commas between them |
+{%- if database == 'sqlite' %}
+| `DATABASE_URL` | It does not start | Where the SQLite file is. `just run` takes `{{ project_name }}.db` in this folder, and the image `/data/{{ project_name }}.db` |
+{%- elif database == 'postgres' %}
+| `DATABASE_URL` | It does not start | Where Postgres is. `just run` and Compose take the one in Docker |
+{%- endif %}
+
+## Image{% if frontend == 'vite' %}s{% endif %}
+
+`just up` builds and starts all of it: {% if frontend == 'vite' %}the page on `http://127.0.0.1:8080` and {% endif %}the API on `http://127.0.0.1:8000`. A file `.env` changes the ports and the rest: `.env.example` shows what there is.
+{%- if database == 'postgres' %}
+
+`DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
+{%- endif %}
+{%- endif %}
+{%- endif %}
+{%- if kind == 'service' %}
+
+## On a server
 
 ```bash
-just up
+docker compose up --build --detach
 ```
 
-- API: `http://127.0.0.1:8000/health` and `/docs`
-{% if frontend == 'vite' %}- Web: `http://127.0.0.1:8080` (nginx proxies `/api` to the API)
-{% endif %}{% if database == 'postgres' %}- Postgres: `127.0.0.1:5432` (user `app`, database `{{ package_name }}`). Copy `.env.example` to `.env` for a local API outside Compose.
-{% endif %}
-{% endif %}
+It goes on when you leave, and starts again with the machine. The same command brings a newer version of the code. [Chapter 7](../architecture/07-deployment-view.md) says what has to stand in front of it.
+{%- endif %}
+{%- if database != 'none' %}
+{%- set program = 'app' if language == 'rust' else 'api' %}
+{%- set name = 'app' if language == 'rust' else package_name %}
+
+## Back up and restore
+
+{% if database == 'sqlite' -%}
+A copy is whole only while nobody writes, so the program stops for a moment:
+
+```bash
+docker compose stop {{ program }}
+docker compose cp {{ program }}:/data/. - > backup.tar
+docker compose start {{ program }}
+```
+
+To go back to it. This deletes what is stored now:
+
+```bash
+docker compose down --volumes
+docker compose up --no-start
+docker compose cp - {{ program }}:/data < backup.tar
+docker compose up --detach
+```
+{%- else -%}
+The program can go on meanwhile:
+
+```bash
+docker compose exec -T db pg_dump --username app {{ name }} > backup.sql
+```
+
+To go back to it. This deletes what is stored now:
+
+```bash
+docker compose down --volumes
+docker compose up --wait db
+docker compose exec -T db psql --username app --quiet --single-transaction --set ON_ERROR_STOP=1 {{ name }} < backup.sql
+docker compose up --detach
+```
+{%- endif %}
 {%- endif %}
 
 ## When a scan finds something

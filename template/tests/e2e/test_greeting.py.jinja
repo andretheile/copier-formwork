@@ -1,6 +1,6 @@
 {%- if frontend == 'vite' -%}
 import httpx
-from playwright.sync_api import Page, expect
+from playwright.sync_api import {% if database != 'none' %}Browser, {% endif %}Page, expect
 
 
 def test_a_person_is_greeted_by_name(page: Page, address: str) -> None:
@@ -8,6 +8,26 @@ def test_a_person_is_greeted_by_name(page: Page, address: str) -> None:
     page.get_by_label("Name").fill("Ada")
     page.get_by_role("button", name="Greet").click()
     expect(page.get_by_text("hello, Ada")).to_be_visible()
+{%- if database != 'none' %}
+
+
+def test_everybody_sees_who_was_here_before(page: Page, browser: Browser, address: str) -> None:
+    page.goto(address)
+    page.get_by_label("Name").fill("Ben")
+    page.get_by_role("button", name="Greet").click()
+    expect(page.get_by_text("hello, Ben")).to_be_visible()
+    with browser.new_context() as somebody_else:
+        their_page = somebody_else.new_page()
+        their_page.goto(address)
+        expect(their_page.get_by_role("listitem").get_by_text("Ben")).to_be_visible()
+
+
+def test_a_name_of_spaces_is_refused_before_it_is_sent(page: Page, address: str) -> None:
+    page.goto(address)
+    page.get_by_label("Name").fill("   ")
+    page.get_by_role("button", name="Greet").click()
+    expect(page.locator("input:invalid")).to_be_visible()
+{%- endif %}
 
 
 def test_nothing_is_cut_off_on_a_phone(page: Page, address: str) -> None:
@@ -28,6 +48,15 @@ def test_a_client_is_greeted_by_name(address: str) -> None:
     response = httpx.get(f"{address}/hello", params={"name": "Ada"})
     assert response.status_code == 200
     assert response.json() == {"message": "hello, Ada"}
+{%- if database != 'none' %}
+
+
+def test_everybody_sees_who_was_here_before(address: str) -> None:
+    for name in ("Ada", "Ben"):
+        response = httpx.post(f"{address}/guests", json={"name": name})
+        assert response.json()["message"] == f"hello, {name}"
+    assert httpx.get(f"{address}/guests").json()["guests"] == ["Ada", "Ben"]
+{%- endif %}
 {%- elif kind == 'agent' -%}
 from collections.abc import Callable
 

@@ -20,9 +20,9 @@ flowchart LR
 |---|---|---|
 {%- if kind == 'service' %}
 {%- if frontend == 'vite' %}
-| Person | {% if language == 'rust' %}Learn who pays whom{% else %}Be greeted by name{% endif %} | The page, in a browser |
+| Person | {% if language == 'rust' %}Learn who pays whom{% else %}Be greeted by name{% if database != 'none' %}, and see who was here{% endif %}{% endif %} | The page, in a browser |
 {%- endif %}
-| Another program | The same{% if frontend != 'vite' %} as a person would: {% if language == 'rust' %}who pays whom{% else %}a greeting by name{% endif %}{% endif %} | {% if language == 'rust' and database != 'none' %}`/api/groups/{group}`, JSON{% elif language == 'rust' %}`POST /api/settle`, JSON{% else %}`GET /hello`, JSON{% endif %} |
+| Another program | The same{% if frontend != 'vite' %} as a person would: {% if language == 'rust' %}who pays whom{% else %}a greeting by name{% if database != 'none' %}, and who was here{% endif %}{% endif %}{% endif %} | {% if language == 'rust' and database != 'none' %}`/api/groups/{group}`, JSON{% elif language == 'rust' %}`POST /api/settle`, JSON{% elif database != 'none' %}`GET /hello` and `/guests`, JSON{% else %}`GET /hello`, JSON{% endif %} |
 {%- if native in ['rust', 'both'] %}
 | Another program | Learn which known name somebody meant | `POST /closest`, JSON |
 {%- endif %}

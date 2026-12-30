@@ -1,0 +1,13 @@
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from {{ package_name }}.adapters.storage import Storage
+
+
+async def _storage(request: Request) -> Storage:
+    return request.app.state.storage
+
+
+Stored = Annotated[Storage, Depends(_storage)]
+"""A route that has a parameter of this type gets what `api.py` opened."""

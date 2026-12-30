@@ -1,4 +1,4 @@
-import { getHello } from "./api";
+import { {% if database == 'none' %}getHello{% else %}addGuest, getGuests{% endif %} } from "./api";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -11,22 +11,58 @@ app.innerHTML = `
     <form>
       <label>
         Name
-        <input name="name" autocomplete="given-name" required />
+        <input name="name" autocomplete="given-name" required{% if database != 'none' %} maxlength="100" pattern=".*\\S.*" title="A name, not only spaces"{% endif %} />
       </label>
       <button>Greet</button>
     </form>
     <p role="status"></p>
+{%- if database != 'none' %}
+    <h2>Guest book</h2>
+    <p>Looking who was here…</p>
+    <ol></ol>
+{%- endif %}
   </main>
 `;
 
 const form = app.querySelector("form")!;
 const answer = app.querySelector("p")!;
+{%- if database != 'none' %}
+const note = app.querySelector("h2 + p")!;
+const book = app.querySelector("ol")!;
+
+function show(guests: string[]): void {
+  note.textContent = guests.length
+    ? "Everybody who opens this page sees who was here."
+    : "Nobody yet. Be the first: everybody who opens this page will see your name.";
+  book.replaceChildren(
+    ...guests.map((name) => {
+      const item = document.createElement("li");
+      item.textContent = name;
+      return item;
+    }),
+  );
+}
+{%- endif %}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
+{%- if database == 'none' %}
     answer.textContent = (await getHello(String(new FormData(form).get("name")))).message;
+{%- else %}
+    await opened;
+    const { message, guests } = await addGuest(String(new FormData(form).get("name")));
+    answer.textContent = message;
+    show(guests);
+    form.reset();
+{%- endif %}
   } catch {
     answer.textContent = "No answer. Try again in a moment.";
   }
 });
+{%- if database != 'none' %}
+
+const opened = getGuests().then(show, () => {
+  note.textContent = "The guest book cannot be read now. Try again in a moment.";
+});
+{%- endif %}

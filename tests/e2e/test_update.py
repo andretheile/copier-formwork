@@ -100,71 +100,116 @@ def test_a_python_project_that_has_grown_gets_a_part_in_rust(
     assert done.stdout == "Ada\n"
 
 
-# What a project adds to its storage by itself.
-COUNT = """    /// How many expenses a group has.
+# What a project adds to its storage by itself: a method before the last one, and its test.
+COUNT = {
+    "rust-sqlite": """    /// How many expenses a group has.
     pub async fn count(&self, group: &str) -> Result<i64, Error> {
         let query = "SELECT count(*) FROM expense WHERE group_name = $1";
         sqlx::query_scalar(query).bind(group).fetch_one(&self.0).await.map_err(Error)
     }
 
-"""
-COUNTED = """
+""",
+    "service-sqlite": """    async def count(self, name: str) -> int:
+        \"\"\"How often somebody was here.\"\"\"
+        query = "SELECT count(*) FROM guest WHERE name = $1"
+        [(count,)] = await self._database.run(query, name)
+        return count
+
+""",
+}
+COUNTED = {
+    "rust-sqlite": """
 #[tokio::test]
 async fn expenses_are_counted() {
     let storage = storage().await;
     storage.add("counted", &paid("Ada", 100)).await.unwrap();
     assert_eq!(storage.count("counted").await.unwrap(), 1);
 }
-"""
+""",
+    "service-sqlite": """
+
+def test_visits_are_counted(database_url: str) -> None:
+    async def visits() -> int:
+        async with Storage.open(database_url) as storage:
+            await storage.add("counted")
+            return await storage.count("counted")
+
+    assert asyncio.run(visits()) == 1
+""",
+}
 
 
-def test_a_service_that_has_grown_moves_to_another_database(template: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", COUNT)
+def test_a_service_that_has_grown_moves_to_another_database(
+    name: str, template: Path, tmp_path: Path
+) -> None:
     """Without a change to what the project has written itself."""
     if not docker_runs():
         pytest.skip("Docker is not running")
-    answers = {**VARIANTS["rust-sqlite"], "project_name": "demo", "frontend": "none"}
+    answers = {**VARIANTS[name], "project_name": "demo", "frontend": "none"}
     project = server.generate_project(tmp_path / "demo", answers)
-    storage = project / "crates" / "storage"
-    library, tests = storage / "src" / "lib.rs", storage / "tests" / "storage.rs"
-    text = library.read_text(encoding="utf-8")
-    last = "    /// Whether the database answers now.\n"
+    rust = name.startswith("rust")
+    storage = project / ("crates/storage" if rust else "src/demo/adapters/storage")
+    code = storage / ("src/lib.rs" if rust else "storage.py")
+    tests = storage / "tests/storage.rs" if rust else project / "tests/test_storage.py"
+    text = code.read_text(encoding="utf-8")
+    last = "    /// Whether the database answers" if rust else "    async def is_ready"
     assert last in text
-    library.write_text(text.replace(last, COUNT + last), encoding="utf-8")
-    tests.write_text(tests.read_text(encoding="utf-8") + COUNTED, encoding="utf-8")
+    code.write_text(text.replace(last, COUNT[name] + last), encoding="utf-8")
+    tests.write_text(tests.read_text(encoding="utf-8") + COUNTED[name], encoding="utf-8")
     note = storage / "migrations" / "0002_note.sql"
     note.write_text("CREATE TABLE note (text TEXT NOT NULL);\n", encoding="utf-8")
+    if not rust:
+        run(project, "uv", "sync", "--extra", "dev")
     run(project, "just", "lint")
     _git(project, "init", "-q")
     _commit_all(project)
 
     run_update(project, data={"database": "postgres"}, defaults=True, overwrite=True, quiet=True)
 
-    assert "PgPool" in library.read_text(encoding="utf-8")
-    for recipe in ("lint", "docs", "test", "e2e"):
+    driver = code if rust else storage / "database.py"
+    assert ("PgPool" if rust else "psycopg") in driver.read_text(encoding="utf-8")
+    for recipe in ("lint", "docs", "test", "e2e") if rust else ("lint", "test", "e2e"):
         run(project, "just", recipe)
 
 
-def test_an_update_to_the_chapters_says_where_your_own_words_are(
-    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("folder", "file", "command"),
+    [
+        ("docs/architecture", "runtime.md", "git show"),
+        ("src/{{ package_name }}/adapters/postgres", "__init__.py", "git checkout"),
+    ],
+)
+def test_an_update_that_takes_a_file_away_says_where_your_own_words_are(
+    folder: str,
+    file: str,
+    command: str,
+    template: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    old = template / "template" / "docs" / "architecture" / "runtime.md"
-    old.write_text("# Runtime\n", encoding="utf-8")
+    old = template / "template" / folder / file
+    old.parent.mkdir(exist_ok=True)
+    old.write_text("# As it came\n", encoding="utf-8")
     before = _commit_all(template)
     monkeypatch.setattr(server, "template_commit", lambda: before)
-    project = server.generate_project(tmp_path / "demo", ANSWERS)
-    page = project / "docs" / "architecture" / "runtime.md"
-    page.write_text("# Runtime\n\nA worker sends the mail.\n", encoding="utf-8")
+    answers = {**ANSWERS, "kind": "service", "database": "postgres"}
+    project = server.generate_project(tmp_path / "demo", answers)
+    page = project / folder.replace("{{ package_name }}", "demo") / file
+    page.parent.mkdir(exist_ok=True)
+    page.write_text("# As it came\n\n# A worker sends the mail.\n", encoding="utf-8")
     _git(project, "init", "-q")
     _commit_all(project)
     old.unlink()
     _commit_all(template)
 
-    command = [sys.executable, "-m", "copier", "update", "--defaults"]
-    done = subprocess.run(command, cwd=project, check=True, capture_output=True, text=True)
+    update = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(update, cwd=project, check=True, capture_output=True, text=True)
 
     assert not page.exists()
-    told = next(line.strip() for line in done.stderr.splitlines() if "git show" in line)
-    assert "A worker sends the mail." in _git(project, *told.split()[1:])
+    told = next(line.strip() for line in done.stderr.splitlines() if command in line)
+    shown = _git(project, *told.split()[1:])
+    assert "A worker sends the mail." in (page.read_text("utf-8") if page.exists() else shown)
 
 
 def test_a_service_from_before_says_goodbye_to_the_tools_of_an_agent(

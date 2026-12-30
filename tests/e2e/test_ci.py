@@ -120,12 +120,14 @@ def network(tmp_path: Path) -> Iterator[str]:
     run(tmp_path, "docker", "network", "rm", name)
 
 
-@pytest.mark.parametrize("name", ["agent-gitlab", "rust-library", "rust-postgres"])
+@pytest.mark.parametrize("name", ["agent-gitlab", "service-mixed", "rust-library", "rust-postgres"])
 def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path, network: str) -> None:
     project = generate(name, tmp_path)
     if name.startswith("rust"):
         run(project, "cargo", "generate-lockfile")  # As the first `just check` does.
     jobs = [_gitlab_job(project, job) for job in ("lint", "test", "e2e")]
+    # Those of a service in Python need Docker, which no job has inside of ours.
+    jobs = [job for job in jobs if not job["image"].startswith("ubuntu")]
     first = jobs[0]
     assert all(job["image"] == first["image"] for job in jobs)
     assert all(job["before_script"] == first["before_script"] for job in jobs)

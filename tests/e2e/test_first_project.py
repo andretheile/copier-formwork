@@ -11,13 +11,14 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Browser, Page, expect
-from projects import run_steps
+from projects import run, run_steps
 
 from copier_formwork.paths import template_root
 
 
 @pytest.mark.parametrize(
-    ("language", "kind"), [("Rust", "Service"), ("Rust", "Command"), ("Python", "AI agent")]
+    ("language", "kind"),
+    [("Rust", "Service"), ("Rust", "Command"), ("Python", "Service"), ("Python", "AI agent")],
 )
 def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     language: str, kind: str, page: Page, wizard: str, tmp_path: Path
@@ -39,7 +40,7 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("Command")
         choose("Python")
         expect(page.get_by_role("radio", name="Service")).to_be_checked()
-        expect(page.get_by_role("radio", name="Postgres")).to_be_checked()
+        expect(page.get_by_role("radio", name="SQLite")).to_be_checked()
         expect(page.get_by_role("radio", name="No evals")).to_be_checked()
         choose("AI agent")
         expect(page.get_by_role("radio", name="With evals")).to_be_checked()
@@ -47,6 +48,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("No evals")
     choose(kind)
     choose("GitHub")
+    branch = "main" if kind == "Service" else "dev"
+    choose("main" if kind == "Service" else "dev, then main")
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("alert")).to_contain_text("not empty")
 
@@ -58,6 +61,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     assert "Tracks shared expenses." in (target / "README.md").read_text(encoding="utf-8")
     assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
     run_steps(tmp_path, page.locator("pre").inner_text())
+    assert run(target, "git", "branch", "--show-current").strip() == branch
+    run(target, "git", "rev-parse", "main")
 
 
 def test_the_wizard_explains_each_answer_that_copier_takes(page: Page, wizard: str) -> None:

@@ -1,0 +1,141 @@
+{%- if database == 'sqlite' -%}
+"""SQLite. The only file that knows it: another database is another version of this one."""
+
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+from collections.abc import AsyncGenerator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager, closing
+from pathlib import Path
+from typing import Any, LiteralString
+
+# How many seconds a call waits for a database that is busy.
+PATIENCE = 5
+
+
+class Database:
+    """Runs SQL. SQLite makes a thread wait, so it gets threads of its own and nobody else waits."""
+
+    def __init__(self, path: str, threads: ThreadPoolExecutor) -> None:
+        self._path = path
+        self._threads = threads
+
+    @classmethod
+    @asynccontextmanager
+    async def open(cls, url: str) -> AsyncGenerator[Database]:
+        """Opens the file that `url` names, and runs the migrations that it has not seen."""
+        path = url.removeprefix("sqlite:")
+        # This connection only stays open. Without one, SQLite would tidy up after each call.
+        with closing(_connect(path)) as connection, ThreadPoolExecutor(4) as threads:
+            # Whoever reads does not wait for the one who writes.
+            connection.execute("PRAGMA journal_mode = WAL")
+            _migrate(connection)
+            yield cls(path, threads)
+
+    async def run(self, sql: LiteralString, *values: object) -> list[tuple[Any, ...]]:
+        """Runs one statement and gives its rows. `$1` in it stands for the first value.
+
+        `just check` refuses SQL that is put together from values: it could do anything.
+        """
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self._threads, self._run, sql, values)
+
+    def _run(self, sql: str, values: tuple[object, ...]) -> list[tuple[Any, ...]]:
+        numbered = {str(number): value for number, value in enumerate(values, start=1)}
+        with closing(_connect(self._path)) as connection:
+            return connection.execute(sql, numbered).fetchall()
+
+
+def _connect(path: str) -> sqlite3.Connection:
+    connection = sqlite3.connect(path, timeout=PATIENCE, autocommit=True)
+    # SQLite checks references to other tables only when it is told to.
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def _migrate(connection: sqlite3.Connection) -> None:
+    # All of them or none, and only one program at a time.
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute("CREATE TABLE IF NOT EXISTS migration (name TEXT PRIMARY KEY)")
+    seen = {name for (name,) in connection.execute("SELECT name FROM migration")}
+    for file in sorted(Path(__file__).with_name("migrations").glob("*.sql")):
+        if file.name not in seen:
+            connection.executescript(file.read_text(encoding="utf-8"))
+            connection.execute("INSERT INTO migration VALUES ($1)", {"1": file.name})
+    connection.execute("COMMIT")
+{%- else -%}
+"""Postgres. The only file that knows it: another database is another version of this one."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, LiteralString
+
+from psycopg import AsyncConnection, AsyncRawCursor
+from psycopg_pool import AsyncConnectionPool
+
+# How many seconds a call waits for a database that does not answer.
+PATIENCE = 5
+
+
+class Database:
+    """Runs SQL, for many callers at a time."""
+
+    def __init__(self, pool: AsyncConnectionPool) -> None:
+        self._pool = pool
+
+    @classmethod
+    @asynccontextmanager
+    async def open(cls, url: str) -> AsyncGenerator[Database]:
+        """Connects to the server at `url`, and runs the migrations that it has not seen."""
+        pool = AsyncConnectionPool(
+            url,
+            max_size=10,
+            timeout=PATIENCE,
+            open=False,
+            # A connection can have died since its last use.
+            check=AsyncConnectionPool.check_connection,
+            # The one that takes `$1`, as SQLite does too.
+            kwargs={"cursor_factory": AsyncRawCursor},
+        )
+        async with pool:
+            async with pool.connection() as connection:
+                await _migrate(connection)
+            yield cls(pool)
+
+    async def run(self, sql: LiteralString, *values: object) -> list[tuple[Any, ...]]:
+        """Runs one statement and gives its rows. `$1` in it stands for the first value.
+
+        `just check` refuses SQL that is put together from values: it could do anything.
+        """
+        work = asyncio.ensure_future(self._run(sql, values))
+        done, _ = await asyncio.wait({work}, timeout=PATIENCE)
+        if not done:
+            # Not `asyncio.timeout`: it waits until the driver has cleaned up, and for that the
+            # driver waits for the database.
+            work.cancel()
+            raise TimeoutError("the database does not answer")
+        return work.result()
+
+    async def _run(self, sql: LiteralString, values: tuple[object, ...]) -> list[tuple[Any, ...]]:
+        async with self._pool.connection() as connection:
+            cursor = await connection.execute(sql, values)
+            return await cursor.fetchall() if cursor.description else []
+
+
+async def _migrate(connection: AsyncConnection) -> None:
+    # All of them or none, and only one program at a time. The number is any that nobody else uses.
+    await connection.execute("SELECT pg_advisory_xact_lock(20261230)")
+    await connection.execute("CREATE TABLE IF NOT EXISTS migration (name TEXT PRIMARY KEY)")
+    cursor = await connection.execute("SELECT name FROM migration")
+    seen = {name for (name,) in await cursor.fetchall()}
+    for file in sorted(Path(__file__).with_name("migrations").glob("*.sql")):
+        if file.name not in seen:
+            await connection.execute(file.read_bytes())
+            await connection.execute("INSERT INTO migration VALUES ($1)", (file.name,))
+{%- endif %}

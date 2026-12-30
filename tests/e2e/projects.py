@@ -41,6 +41,14 @@ VARIANTS: dict[str, dict[str, str]] = {
         "evals": "off",
         "python_version": "3.13",
     },
+    "service-sqlite": {
+        "kind": "service",
+        "git_host": "github",
+        "integration_branch": "main",
+        "frontend": "vite",
+        "database": "sqlite",
+        "evals": "off",
+    },
     "service-bare": {
         "kind": "service",
         "git_host": "gitlab",
@@ -54,7 +62,7 @@ VARIANTS: dict[str, dict[str, str]] = {
         "git_host": "gitlab",
         "integration_branch": "main",
         "frontend": "none",
-        "database": "none",
+        "database": "postgres",
         "native": "both",
         "evals": "off",
     },
@@ -181,6 +189,9 @@ def run_steps(folder: Path, steps: str) -> None:
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     env |= {f"GIT_{who}_NAME": "Test" for who in ("AUTHOR", "COMMITTER")}
     env |= {f"GIT_{who}_EMAIL": "test@example.com" for who in ("AUTHOR", "COMMITTER")}
+    # The first branch of a git that nobody has set up.
+    env |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "init.defaultBranch"}
+    env["GIT_CONFIG_VALUE_0"] = "master"
     done = subprocess.run(
         ["sh", "-ec", steps], cwd=folder, env=env, check=False, capture_output=True, text=True
     )

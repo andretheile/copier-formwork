@@ -11,7 +11,7 @@ How it is built and why, for whoever works on it or decides about it. It follows
 {%- if kind == 'service' %}
 | [7. Deployment view](07-deployment-view.md) | What runs where |
 {%- endif %}
-{%- if language == 'rust' and database != 'none' %}
+{%- if database != 'none' %}
 | [8. Concepts](08-concepts.md) | What holds for all parts: which data there is, and in which database |
 {%- endif %}
 | [9. Decisions](../decisions/) | What was decided, against what, and why. One file for each |
@@ -27,7 +27,7 @@ An empty chapter tells nobody anything, so add one when its time comes, under th
 {%- if kind != 'service' %}
 | `07-deployment-view.md` | It runs on a machine that is not its user's |
 {%- endif %}
-{%- if language != 'rust' or database == 'none' %}
+{%- if database == 'none' %}
 | `08-concepts.md` | A rule holds for all parts: which data there is and where, who may do what, how errors look |
 {%- endif %}
 | `10-quality.md` | A goal of chapter 1 gets a number that can be measured |
@@ -44,7 +44,7 @@ A chapter changes in the {{ 'merge request' if git_host == 'gitlab' else 'pull r
 {%- if kind == 'service' %}
 - **A program, container or volume more or less:** [chapter 7](07-deployment-view.md).
 {%- endif %}
-- **What is stored, or its shape:** {% if language == 'rust' and database != 'none' %}[chapter 8](08-concepts.md){% else %}chapter 8{% endif %}, under the heading Data.
+- **What is stored, or its shape:** {% if database != 'none' %}[chapter 8](08-concepts.md){% else %}chapter 8{% endif %}, under the heading Data.
 - **A choice that is hard to take back, or that somebody will ask about:** a new file in [decisions](../decisions/). One that no longer holds stays, and names the one that replaced it.
 
 Say what a part is for and what it hides. How it does it is for its code. Tell nothing twice: rules for working on it are in [`AGENTS.md`](../../AGENTS.md), how to run it is in the [runbooks](../runbooks/README.md).

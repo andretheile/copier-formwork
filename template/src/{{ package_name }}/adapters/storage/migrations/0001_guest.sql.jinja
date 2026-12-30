@@ -1,0 +1,10 @@
+-- Runs once in each database. A later change to the tables is a new file with the next number.
+CREATE TABLE guest (
+    -- The order in which they came.
+{%- if database == 'sqlite' %}
+    id INTEGER PRIMARY KEY,
+{%- else %}
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+{%- endif %}
+    name TEXT NOT NULL
+);

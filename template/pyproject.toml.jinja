@@ -13,7 +13,7 @@ dependencies = [
   "uvicorn[standard]>=0.32.0",
   {%- endif %}
   {%- if database == 'postgres' %}
-  "psycopg[binary]>=3.2.0",
+  "psycopg[binary,pool]>=3.2.0",
   {%- endif %}
   {%- if native in ['rust', 'both'] %}
   "{{ project_name }}-names",
@@ -74,7 +74,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 # D101 to D103: a class, method or function without `_` in front says what its caller needs to know.
-select = ["E", "F", "I", "UP", "B", "D101", "D102", "D103"]
+{%- if kind == 'service' %}
+# ASYNC: what makes a thread wait does not stand in an `async def`, or all other requests wait too.
+{%- endif %}
+select = ["E", "F", "I", "UP", "B", {% if kind == 'service' %}"ASYNC", {% endif %}"D101", "D102", "D103"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]

@@ -188,15 +188,15 @@
       <div class="row" role="radiogroup" aria-labelledby="title-database" aria-describedby="help-database" data-if="kind=service">
         <span class="title" id="title-database">Database</span>
         <div class="choices">
-          <label data-if="language=rust"><input type="radio" name="database" value="sqlite" checked />SQLite</label>
+          <label><input type="radio" name="database" value="sqlite" checked />SQLite</label>
           <label><input type="radio" name="database" value="postgres" />Postgres</label>
           <label><input type="radio" name="database" value="none" />No database</label>
         </div>
         <div class="help" id="help-database">
           <h2>Database</h2>
           <dl>
-            <dt data-if="language=rust">SQLite</dt>
-            <dd data-if="language=rust">One file, and nothing else to run. Enough while one program on one machine writes. You can switch to Postgres later.</dd>
+            <dt>SQLite</dt>
+            <dd>One file, and nothing else to run. Enough while one program on one machine writes. You can switch to Postgres later.</dd>
             <dt>Postgres</dt>
             <dd>A server of its own, in Docker. Worth it when several programs write, or when the machine does not keep its files.</dd>
             <dt>No database</dt>

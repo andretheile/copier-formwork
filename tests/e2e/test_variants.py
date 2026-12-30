@@ -31,8 +31,18 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
         without = rust and answers["database"] != "postgres"
         run(project, "just", "check" if without else "lint" if rust else "test")
         pytest.skip("Docker is not running: no end-to-end test of the image")
+    # A password of one's own, where Compose reads it, holds for the recipes too.
+    password = "DB_PASSWORD=a1b2c3\n"
+    if name == "service-data":
+        (project / ".env").write_text(password, encoding="utf-8")
     run(project, "just", "check")
+    if not rust:
+        # The version that CI and the image take, not the newest one on this computer.
+        used = run(project, "uv", "run", "python", "--version")
+        assert f"Python {answers.get('python_version', '3.12')}." in used
     if rust and answers["kind"] == "service":
+        if answers["database"] == "postgres":
+            (project / ".env").write_text(password, encoding="utf-8")
         run(project, "just", "e2e-image")
     if answers.get("evals") == "pytest":
         run(project, "just", "eval")
@@ -91,6 +101,7 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ),
         ("service-full", "frontend/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
+        ("service-sqlite", "frontend/src/main.ts", ".then(show, ", ".then(() => {}, "),
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),
@@ -216,6 +227,14 @@ def test_a_python_module_says_what_its_caller_needs_to_know(tmp_path: Path) -> N
             'def _bad() -> None:\n    covered("not outlines")\n',
             "invalid-argument-type",
         ),
+        # SQL that is put together from what somebody typed.
+        (
+            "service-sqlite",
+            "src/service_sqlite/adapters/storage/storage.py",
+            "async def _bad(database: Database, name: str) -> None:\n"
+            "    await database.run(f\"DELETE FROM guest WHERE name = '{name}'\")\n",
+            "invalid-argument-type",
+        ),
     ],
 )
 def test_ty_catches_type_errors_in_python_and_native_stubs(
@@ -277,7 +296,7 @@ def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path)
 
     parts = {
         "registry": f"{package}/registry.py",
-        "storage": "crates/storage",
+        "storage/": "crates/storage" if "crates/" in text else f"{package}/adapters/storage",
         "FastAPI": f"{package}/api.py",
         "frontend": "frontend",
         "hooks": ".pre-commit-config.yaml",
@@ -330,10 +349,10 @@ def test_a_new_part_needs_its_line_in_the_architecture(
 @pytest.mark.parametrize(
     "line",
     [
-        "from svc.adapters.postgres.ping import ping_database",
-        "from svc.adapters import postgres",
+        "from svc.adapters.storage import Storage",
+        "from svc.adapters import storage",
         "import svc.settings",
-        "from ..adapters import postgres",
+        "from ..adapters import storage",
         "from .. import api",
         "import httpx",
     ],
@@ -341,6 +360,7 @@ def test_a_new_part_needs_its_line_in_the_architecture(
 def test_the_domain_cannot_import_outward(line: str, tmp_path: Path) -> None:
     project = _service(tmp_path)
     tests = [sys.executable, "-m", "pytest", "-q", "tests/test_microarchitecture.py"]
+    tests.append("--noconftest")  # That one needs the project's own packages.
     leak = project / "src" / "svc" / "domain" / "leak.py"
 
     # The words alone are no import.

@@ -1,0 +1,32 @@
+{%- if database == 'postgres' -%}
+import os
+{% endif -%}
+from collections.abc import Iterator
+{%- if database == 'sqlite' %}
+from pathlib import Path
+{%- endif %}
+
+import pytest
+from fastapi.testclient import TestClient
+
+from {{ package_name }}.api import app
+
+
+@pytest.fixture
+def database_url({% if database == 'sqlite' %}tmp_path: Path{% endif %}) -> str:
+    """Where a test may store something."""
+{%- if database == 'sqlite' %}
+    return f"sqlite:{tmp_path / 'test.db'}"
+{%- else %}
+    url = os.environ.get("DATABASE_URL")
+    assert url, "Run `just test`: it starts a database and says where it is"
+    return url
+{%- endif %}
+
+
+@pytest.fixture
+def client(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """The API with its database, asked without a network."""
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    with TestClient(app) as client:
+        yield client

@@ -1,22 +1,36 @@
+{%- if database != 'none' -%}
+import pytest
+{% endif -%}
 from fastapi.testclient import TestClient
+{%- if database == 'none' %}
 
 from {{ package_name }}.api import app
 
 client = TestClient(app)
+{%- endif %}
 
 
-def test_health() -> None:
+def test_health({% if database != 'none' %}client: TestClient{% endif %}) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
-def test_hello() -> None:
+def test_hello({% if database != 'none' %}client: TestClient{% endif %}) -> None:
     response = client.get("/hello", params={"name": "formwork"})
     assert response.status_code == 200
     assert "hello" in response.json()["message"]
 
 
-def test_ready() -> None:
+def test_ready({% if database != 'none' %}client: TestClient{% endif %}) -> None:
     response = client.get("/ready")
-    assert response.status_code in {200, 503}
+    assert response.status_code == 200
+{%- if database != 'none' %}
+
+
+@pytest.mark.parametrize("name", ["", "  ", "A" * 101, None])
+def test_the_guest_book_takes_only_names(client: TestClient, name: str | None) -> None:
+    before = client.get("/guests").json()
+    assert client.post("/guests", json={"name": name}).status_code == 422
+    assert client.get("/guests").json() == before
+{%- endif %}
