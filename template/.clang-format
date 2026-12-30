@@ -1,2 +1,8 @@
 BasedOnStyle: Google
 ColumnLimit: 100
+# nanobind brings Python's own header, which has to come before all others. The rest is Google's order.
+IncludeCategories:
+  - {Regex: '^<nanobind/', Priority: -1}
+  - {Regex: '^<.*\.h>', Priority: 1}
+  - {Regex: '^<.*', Priority: 2}
+  - {Regex: '.*', Priority: 3}
