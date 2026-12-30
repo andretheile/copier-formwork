@@ -1,0 +1,16 @@
+[package]
+name = "{{ project_name }}-names"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "{{ package_name }}_names"
+crate-type = ["cdylib"]
+
+[dependencies]
+# One build for this version of Python and all later ones.
+pyo3 = { version = "0.30", features = ["abi3-py{{ python_version | replace('.', '') }}"] }
+
+[lints.rust]
+unsafe_code = "forbid"

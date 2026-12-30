@@ -18,7 +18,7 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 - `just check` — format, lint, all tests. This **is** the PR gate. Do not invent a second runner.
 - `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
 - `just test` — the other tests, for a quick answer while you work
-- `just fmt` — apply ruff
+- `just fmt` — format
 {% if kind == 'service' %}
 - `just up` — `docker compose up --build` (API{% if frontend == 'vite' %}, web{% endif %}{% if database == 'postgres' %}, Postgres{% endif %})
 {% if frontend == 'vite' %}
@@ -29,7 +29,7 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 - `just eval` — evaluation tests under `tests/evals/`
 {% endif %}
 
-If `just` is missing: `uv run ruff format --check src tests && uv run ruff check src tests && uv run pytest`
+If `just` is missing: `uvx --from rust-just just check`
 
 {% endif -%}
 ## Tests
@@ -74,12 +74,28 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 {%- endif %}
 - `crates/*/tests/` — {% if frontend != 'vite' %}`e2e.rs`: the product as its user meets it, start here. The others: {% endif %}rules with many cases, through what is `pub`
 {% else -%}
+{% if native != 'none' -%}
+## Parts in other languages
+
+Python is the main language. A part in Rust or C++ is a deep module: much work behind a small interface. The idea is from John Ousterhout's book *A Philosophy of Software Design*.
+
+- Measure first, and look for a library that does it already{% if native in ['rust', 'both'] %}: for the example `parts/names` that would be `rapidfuzz`{% endif %}. A part has to be worth a compiler for everybody who builds this project.
+- Rust for code of your own. C++ only where the work sits in a C++ library{% if native in ['cpp', 'both'] %}, as `parts/area` does with Clipper2{% endif %}.
+- Hand over everything in one call and get everything back. A call for each item costs more than it saves.
+- Its interface speaks Python: numbers, texts, lists, and `ValueError` for what it cannot work with. No name of {% if native == 'rust' %}a crate{% elif native == 'cpp' %}a C++ library{% else %}a crate or a C++ library{% endif %} shows.
+- It knows nothing of HTTP, files, databases or `{{ package_name }}`. It lets other threads run while it works.
+- `uv run` builds it again after a change to what `cache-keys` in its `pyproject.toml` names. Add a new kind of source file there.
+- A new part: a folder in `parts/`, its name in `dependencies` and `[tool.uv.sources]` of the main `pyproject.toml`, tests of its rules in `tests/` through its Python interface, and an end-to-end test through the product.
+
+Remove {% if native == 'both' %}both examples, with their{% else %}the example, with its{% endif %} use in `src/`, once your own first part stands.
+
+{% endif -%}
 ## Layout
 
 {% if kind == 'service' %}
 - `src/{{ package_name }}/api.py` — composition root: CORS, include routers. No route handlers.
 - `src/{{ package_name }}/domain/` — product rules. No FastAPI, no database drivers.
-- `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain. No SQL.
+- `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain{% if native != 'none' %} and the parts{% endif %}. No SQL.
 {% if database == 'postgres' %}
 - `src/{{ package_name }}/adapters/postgres/` — the only package that uses `DATABASE_URL`
 {% endif %}
@@ -89,6 +105,9 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 {% else %}
 - `src/{{ package_name }}/` — all runtime code
 {% endif %}
+{%- if native != 'none' %}
+- `parts/` — one folder for each part in {% if native == 'both' %}Rust or C++{% elif native == 'rust' %}Rust{% else %}C++{% endif %}. Each is a package of its own that `uv` builds
+{%- endif %}
 - `tests/e2e/` — the product as its user meets it. Start here
 - `tests/` — the other tests: rules with many cases, architecture{% if kind != 'package' %}, registry{% endif %}
 {% endif -%}
@@ -147,7 +166,7 @@ gh pr create --base {{ integration_branch }} --fill
 - New product capability → `domain/<name>.py` + `adapters/http/<name>.py`, then `include_router` in `adapters/http/router.py`
 {% endif %}
 {% if kind != 'package' and language == 'python' %}- New tool → register it in `src/{{ package_name }}/registry.py` and add `tests/test_tool_<name>.py`
-{% endif %}{% if frontend == 'vite' and language == 'python' %}- New HTTP route → add it on FastAPI **and** a function in `frontend/src/api.ts` in the same PR
+{% endif %}{% if frontend == 'vite' and language == 'python' %}- New HTTP route that the page needs → a function in `frontend/src/api.ts` in the same PR
 {% endif %}{% if database == 'postgres' %}- Schema or stored shape → `adapters/postgres/` only; describe it in `docs/architecture/08-concepts.md`
 {% endif %}- `just check` must pass before you stop
 

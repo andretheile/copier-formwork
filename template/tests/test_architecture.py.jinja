@@ -16,12 +16,13 @@ def test_the_docs_link_to_what_is_there() -> None:
 
 
 def test_each_part_has_its_line_among_the_building_blocks() -> None:
-    """A part is a package right in the project's own, or an adapter."""
+    """A part is a package right in the project's own, an adapter, or a folder in parts/."""
     chapter = ROOT / "docs" / "architecture" / "05-building-blocks.md"
     text = chapter.read_text(encoding="utf-8")
-    listed = set(re.findall(r"^\| `(src/[^`]+)/`", text, flags=re.MULTILINE))
+    listed = set(re.findall(r"^\| `((?:src|parts)/[^`]+)/`", text, flags=re.MULTILINE))
     folders = [file.parent for file in SRC.glob("*/__init__.py")]
     folders += [file.parent for file in SRC.glob("adapters/*/__init__.py")]
+    folders += [file.parent for file in ROOT.glob("parts/*/pyproject.toml")]
     parts = {folder.relative_to(ROOT).as_posix() for folder in folders if folder.name != "adapters"}
     assert not parts - listed, f"{chapter} has no line for them"
     assert not {part for part in listed if not (ROOT / part).is_dir()}, f"{chapter} is out of date"

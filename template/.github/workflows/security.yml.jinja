@@ -25,6 +25,17 @@ jobs:
         with:
           python-version: "{{ python_version }}"
       # `uvx pip-audit` alone would audit its own environment, not this project.
-      - run: uv export --quiet --all-extras --no-emit-project --output-file audit.txt
+      - run: uv export --quiet --all-extras --no-emit-workspace --output-file audit.txt
       - run: uvx pip-audit --requirement audit.txt --require-hashes --disable-pip
+{%- if native in ['rust', 'both'] %}
+
+  cargo-deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: parts/names/Cargo.toml
+          command: check advisories
+{%- endif %}
 {%- endif %}

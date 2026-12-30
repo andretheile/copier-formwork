@@ -15,6 +15,12 @@ dependencies = [
   {%- if database == 'postgres' %}
   "psycopg[binary]>=3.2.0",
   {%- endif %}
+  {%- if native in ['rust', 'both'] %}
+  "{{ project_name }}-names",
+  {%- endif %}
+  {%- if native in ['cpp', 'both'] %}
+  "{{ project_name }}-area",
+  {%- endif %}
 ]
 
 [project.optional-dependencies]
@@ -27,7 +33,24 @@ dev = [
   {%- if kind == 'service' %}
     "httpx>=0.27.0",
   {%- endif %}
+  {%- if native in ['cpp', 'both'] %}
+    "clang-format>=20",
+  {%- endif %}
 ]
+{%- if native != 'none' %}
+
+# A part in Rust or C++ is a package of its own. uv builds it with this one.
+[tool.uv.workspace]
+members = ["parts/*"]
+
+[tool.uv.sources]
+{%- if native in ['rust', 'both'] %}
+{{ project_name }}-names = { workspace = true }
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+{{ project_name }}-area = { workspace = true }
+{%- endif %}
+{%- endif %}
 
 [build-system]
 requires = ["hatchling"]
@@ -50,3 +73,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+{%- if native != 'none' %}
+
+[tool.ruff.lint.isort]
+known-first-party = ["{{ package_name }}_*"]
+{%- endif %}

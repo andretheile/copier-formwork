@@ -21,14 +21,15 @@ check:
     paths: [e2e/test-results/]
 {%- endif %}
 {%- else %}
-  image: python:{{ python_version }}-slim-bookworm
+  image: python:{{ python_version }}-slim-trixie
   before_script:
+{%- if native != 'none' %}
+    - apt-get update -qq && apt-get install -yqq g++{% if native in ['rust', 'both'] %} rustup{% endif %}
+{%- endif %}
     - pip install --quiet uv
   script:
     - uv sync --extra dev
-    - uv run ruff format --check src tests
-    - uv run ruff check src tests
-    - uv run pytest{% if kind == 'service' %} --ignore tests/e2e{% endif %}
+    - uvx --from rust-just just {% if kind == 'service' %}lint test{% else %}check{% endif %}
 {%- endif %}
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -60,7 +61,7 @@ e2e:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
   before_script:
-    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx
+    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx{% if native != 'none' %} g++ python3-dev{% if native in ['rust', 'both'] %} rustup{% endif %}{% endif %}
     - pipx install uv && export PATH="$PATH:/root/.local/bin"
     - uv sync --extra dev
 {%- if frontend == 'vite' %}

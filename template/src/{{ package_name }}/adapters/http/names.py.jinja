@@ -1,0 +1,16 @@
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from {{ package_name }}_names import closest
+
+router = APIRouter()
+
+
+class Question(BaseModel):
+    name: str
+    known: list[str]
+
+
+@router.post("/closest")
+def closest_route(question: Question) -> dict[str, str | None]:
+    return {"name": closest(question.name, question.known)}

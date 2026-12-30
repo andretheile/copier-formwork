@@ -1,8 +1,18 @@
 from fastapi import APIRouter
 
-from {{ package_name }}.adapters.http.health import router as health_router
+{% if native in ['cpp', 'both'] %}from {{ package_name }}.adapters.http.area import router as area_router
+{% endif %}from {{ package_name }}.adapters.http.health import router as health_router
 from {{ package_name }}.adapters.http.hello import router as hello_router
+{%- if native in ['rust', 'both'] %}
+from {{ package_name }}.adapters.http.names import router as names_router
+{%- endif %}
 
 router = APIRouter()
 router.include_router(health_router)
 router.include_router(hello_router)
+{%- if native in ['cpp', 'both'] %}
+router.include_router(area_router)
+{%- endif %}
+{%- if native in ['rust', 'both'] %}
+router.include_router(names_router)
+{%- endif %}

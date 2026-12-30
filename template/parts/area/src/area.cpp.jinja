@@ -1,0 +1,57 @@
+// How much ground outlines cover together.
+
+#include <clipper2/clipper.h>
+#include <nanobind/nanobind.h>
+#include <nanobind/stl/pair.h>
+#include <nanobind/stl/vector.h>
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace nb = nanobind;
+namespace c2 = Clipper2Lib;
+
+namespace {
+
+using Outline = std::vector<std::pair<double, double>>;
+
+// Clipper counts in whole numbers. These two leave it room for both ends.
+constexpr double kFarthest = 1e6;
+constexpr int kDecimals = 6;
+
+c2::PathD Path(const Outline& outline) {
+  c2::PathD path;
+  path.reserve(outline.size());
+  for (const auto& [x, y] : outline) {
+    // Asked this way round, so that what is not a number is refused too.
+    if (!(std::abs(x) <= kFarthest && std::abs(y) <= kFarthest)) {
+      throw std::invalid_argument("a coordinate must be a number from -1000000 to 1000000");
+    }
+    path.emplace_back(x, y);
+  }
+  return path;
+}
+
+double Covered(const std::vector<Outline>& outlines) {
+  c2::PathsD all;
+  for (const Outline& outline : outlines) {
+    // Each on its own first: two that run in opposite directions would cancel each other out.
+    for (c2::PathD& path : c2::Union({Path(outline)}, c2::FillRule::NonZero, kDecimals)) {
+      all.push_back(std::move(path));
+    }
+  }
+  return c2::Area(c2::Union(all, c2::FillRule::NonZero, kDecimals));
+}
+
+}  // namespace
+
+NB_MODULE({{ package_name }}_area, module) {
+  // Other threads of Python go on meanwhile.
+  module.def(
+      "covered", &Covered, nb::arg("outlines"), nb::call_guard<nb::gil_scoped_release>(),
+      "The area that the outlines cover together. Where they overlap counts once.\n\n"
+      "An outline is its corners in order, in either direction; the last one joins the first.\n"
+      "Raises ValueError for a coordinate beyond a million.");
+}

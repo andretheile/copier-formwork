@@ -22,6 +22,7 @@ The project was created from copier-formwork so coding agents start inside a fix
 - Shape: modular monolith — `domain/` + `adapters/http/`{% if database == 'postgres' %} + `adapters/postgres/`{% endif %}; composition root `api.py`
 {%- endif %}
 {%- if language == 'python' %}
+- Parts in other languages: `{{ native }}`{% if native != 'none' %}. Each is a deep module and a package of its own in `parts/`{% endif %}
 - Evals: `{{ evals }}`
 {%- endif %}
 - Architecture docs: [arc42](https://arc42.org) in `docs/architecture/`, with only the chapters that have something to say

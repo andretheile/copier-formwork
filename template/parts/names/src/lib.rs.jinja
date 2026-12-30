@@ -1,0 +1,44 @@
+//! Which of the known names somebody meant.
+//!
+//! The library `rapidfuzz` does this and more, and faster. Here it only shows what a part in Rust looks like.
+
+use pyo3::prelude::*;
+
+#[pymodule]
+mod {{ package_name }}_names {
+    use super::*;
+
+    /// The known name with the fewest letters changed, added or left out; of equally near ones the first. Case does
+    /// not count. There is none only if no name is known.
+    #[pyfunction]
+    fn closest(py: Python<'_>, name: &str, known: Vec<String>) -> Option<String> {
+        // Other threads of Python go on meanwhile.
+        py.detach(|| nearest(name, known))
+    }
+}
+
+fn nearest(name: &str, known: Vec<String>) -> Option<String> {
+    let name = letters(name);
+    let mut row = Vec::new();
+    known.into_iter().min_by_key(|other| edits(&name, &letters(other), &mut row))
+}
+
+fn letters(name: &str) -> Vec<char> {
+    name.to_lowercase().chars().collect()
+}
+
+/// How many letters to change, add or leave out to turn `a` into `b`. `row` is room to count in, kept between calls.
+fn edits(a: &[char], b: &[char], row: &mut Vec<usize>) -> usize {
+    row.clear();
+    row.extend(0..=b.len());
+    for (i, x) in a.iter().enumerate() {
+        let mut corner = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let changed = corner + usize::from(x != y);
+            corner = row[j + 1];
+            row[j + 1] = changed.min(corner + 1).min(row[j] + 1);
+        }
+    }
+    row[b.len()]
+}

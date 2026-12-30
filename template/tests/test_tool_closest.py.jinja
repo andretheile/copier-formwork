@@ -1,0 +1,6 @@
+from {{ package_name }}.tools.closest import closest
+
+
+def test_closest() -> None:
+    assert closest("adda Ben Ada") == "Ada"
+    assert closest("adda") == "no name is known"

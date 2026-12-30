@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from playwright.sync_api import Page, expect
 
 @pytest.mark.parametrize(
     ("language", "kind", "first"),
-    [("Rust", "Command", ["just", "fmt"]), ("Python", "Library", ["uv", "sync", "--extra", "dev"])],
+    [("Rust", "Command", ["just", "fmt"]), ("Python", "Agent", ["uv", "sync", "--extra", "dev"])],
 )
 def test_a_person_clicks_through_the_wizard_and_gets_a_project_that_holds(
     language: str, kind: str, first: list[str], page: Page, wizard: str, tmp_path: Path
@@ -26,17 +27,20 @@ def test_a_person_clicks_through_the_wizard_and_gets_a_project_that_holds(
     page.get_by_label("Destination folder").fill(str(project))
     go_on.click()
     # Rust is chosen from the start, and an answer that only one language has goes with it.
-    expect(page.get_by_role("button", name="Rust")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name=re.compile("^Rust"))).to_have_attribute(
+        "aria-pressed", "true"
+    )
     if language == "Python":
         page.get_by_role("button", name="Command").click()
-        page.get_by_role("button", name="Python").click()
+        page.get_by_role("button", name=re.compile("^Python")).click()
         service = page.get_by_role("button", name="Service")
         expect(service).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name=kind).click()
+    page.get_by_role("button", name=re.compile(f"^{kind}")).click()
     go_on.click()
     page.get_by_role("button", name="GitHub").click()
     go_on.click()
     if language == "Python":
+        page.get_by_label("Parts in other languages").select_option("Rust and C++")
         page.get_by_label("Evals").select_option("Off")
     go_on.click()
     expect(page.get_by_text("e2e")).to_be_visible()

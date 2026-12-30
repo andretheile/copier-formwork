@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.28)
+project({{ package_name }}_area LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# The library that this part is for. A new version needs its own hash.
+include(FetchContent)
+set(CLIPPER2_UTILS OFF)
+set(CLIPPER2_EXAMPLES OFF)
+set(CLIPPER2_TESTS OFF)
+set(CLIPPER2_USINGZ OFF)
+FetchContent_Declare(
+  clipper2
+  URL https://github.com/AngusJohnson/Clipper2/archive/refs/tags/Clipper2_2.0.1.tar.gz
+  URL_HASH SHA256=2a3693aceab4aed3e39b743e038d87701acc53cf05ed7b2013aab3e0aec5287e
+  SOURCE_SUBDIR CPP
+  EXCLUDE_FROM_ALL SYSTEM
+)
+FetchContent_MakeAvailable(clipper2)
+if(NOT MSVC)
+  # What a newer compiler warns of in the library is not for this project to fix.
+  target_compile_options(Clipper2 PRIVATE -Wno-error)
+endif()
+
+find_package(Python REQUIRED COMPONENTS Interpreter Development.Module Development.SABIModule)
+find_package(nanobind CONFIG REQUIRED)
+nanobind_add_module({{ package_name }}_area STABLE_ABI NB_STATIC src/area.cpp)
+target_link_libraries({{ package_name }}_area PRIVATE Clipper2)
+set_target_properties({{ package_name }}_area PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+if(NOT MSVC)
+  target_compile_options({{ package_name }}_area PRIVATE -Wall -Wextra)
+endif()
+install(TARGETS {{ package_name }}_area LIBRARY DESTINATION .)
+
+# What editors know about the part, from what the C++ says.
+nanobind_add_stub({{ package_name }}_area_stub INSTALL_TIME MODULE {{ package_name }}_area OUTPUT {{ package_name }}_area.pyi PYTHON_PATH $<TARGET_FILE_DIR:{{ package_name }}_area> DEPENDS {{ package_name }}_area)

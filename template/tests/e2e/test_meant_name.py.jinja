@@ -1,0 +1,28 @@
+{%- if kind == 'service' -%}
+import httpx
+
+
+def test_a_client_learns_which_name_was_meant(address: str) -> None:
+    question = {"name": "adda", "known": ["Ben", "Ada", "Cy"]}
+    response = httpx.post(f"{address}{% if frontend == 'vite' %}/api{% endif %}/closest", json=question)
+    assert response.json() == {"name": "Ada"}
+{%- elif kind == 'agent' -%}
+from collections.abc import Callable
+
+
+def test_a_person_learns_which_name_was_meant(run_installed: Callable[..., str]) -> None:
+    question = "closest: adda Ben Ada Cy"
+    assert run_installed("python", "-m", "{{ package_name }}", question) == "Ada\n"
+{%- else -%}
+from collections.abc import Callable
+
+PROGRAM = """
+from {{ package_name }} import closest
+
+print(closest("adda", ["Ben", "Ada", "Cy"]))
+"""
+
+
+def test_a_program_learns_which_name_was_meant(run_installed: Callable[..., str]) -> None:
+    assert run_installed("python", "-c", PROGRAM) == "Ada\n"
+{%- endif %}

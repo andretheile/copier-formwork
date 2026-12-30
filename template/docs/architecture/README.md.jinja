@@ -33,7 +33,7 @@ An empty chapter tells nobody anything, so add one when its time comes, under th
 
 A chapter changes in the {{ 'merge request' if git_host == 'gitlab' else 'pull request' }} that makes it untrue, not afterwards.
 
-- **A part comes, changes what it offers, or goes:** [chapter 5](05-building-blocks.md). `just check` fails for a {% if language == 'rust' %}crate{% else %}package{% endif %} that has no place there.
+- **A part comes, changes what it offers, or goes:** [chapter 5](05-building-blocks.md). `just check` fails for a {% if language == 'rust' %}crate{% elif native != 'none' %}package or a folder in `parts/`{% else %}package{% endif %} that has no place there.
 - **A new way through the parts:** a scene in [chapter 6](06-runtime-view.md).
 - **Something new outside that it talks to:** [chapter 3](03-context-and-scope.md).
 {%- if kind == 'service' %}

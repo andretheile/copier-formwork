@@ -1,0 +1,21 @@
+import pytest
+
+from {{ package_name }}_names import closest
+
+
+@pytest.mark.parametrize(
+    ("name", "known", "meant"),
+    [
+        ("Berlni", ["Bonn", "Berlin"], "Berlin"),
+        ("KÖLN", ["Ulm", "Köln"], "Köln"),
+        ("漢", ["漢字", "かな"], "漢字"),
+        # Equally near: the first.
+        ("a", ["c", "b"], "c"),
+        ("", ["ab", "a"], "a"),
+        ("Ada", [], None),
+    ],
+)
+def test_the_known_name_with_the_fewest_changes(
+    name: str, known: list[str], meant: str | None
+) -> None:
+    assert closest(name, known) == meant

@@ -1,11 +1,19 @@
 from collections.abc import Callable
 
-from {{ package_name }}.tools.echo import echo
+{% if kind == 'agent' and native in ['rust', 'both'] %}from {{ package_name }}.tools.closest import closest
+{% endif %}{% if kind == 'agent' and native in ['cpp', 'both'] %}from {{ package_name }}.tools.covered import covered
+{% endif %}from {{ package_name }}.tools.echo import echo
 
 Tool = Callable[..., str]
 
 TOOLS: dict[str, Tool] = {
     "echo": echo,
+{%- if kind == 'agent' and native in ['rust', 'both'] %}
+    "closest": closest,
+{%- endif %}
+{%- if kind == 'agent' and native in ['cpp', 'both'] %}
+    "covered": covered,
+{%- endif %}
 }
 
 
