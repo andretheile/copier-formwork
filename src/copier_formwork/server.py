@@ -5,7 +5,7 @@ import re
 import shutil
 import tempfile
 import webbrowser
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -55,7 +55,7 @@ def copier_answers(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextmanager
-def staged_template() -> Iterator[Path]:
+def staged_template() -> Generator[Path]:
     """Copy copier.yml + template/ to a non-git dir so Copier uses the working tree."""
     root = template_root()
     with tempfile.TemporaryDirectory(prefix="copier-formwork-") as tmp:
@@ -116,6 +116,9 @@ async def generate(request: Request) -> Response:
     origin = request.headers.get("origin")
     if origin is not None and origin != f"http://{request.headers['host']}":
         return JSONResponse({"error": "Only the wizard's own page may generate"}, status_code=403)
+    media_type = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        return JSONResponse({"error": "Content-Type must be application/json"}, status_code=415)
     try:
         payload = await request.json()
     except json.JSONDecodeError:

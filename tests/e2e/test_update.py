@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from copier import run_update
+from copier import run_copy, run_update
 from projects import VARIANTS, docker_runs, run
 
 from copier_formwork import server
@@ -164,6 +165,37 @@ def test_an_update_to_the_chapters_says_where_your_own_words_are(
     assert not page.exists()
     told = next(line.strip() for line in done.stderr.splitlines() if "git show" in line)
     assert "A worker sends the mail." in _git(project, *told.split()[1:])
+
+
+def test_a_service_from_before_says_goodbye_to_the_tools_of_an_agent(
+    template: Path, tmp_path: Path
+) -> None:
+    """Copier leaves a file where it is once the template excludes it: the message has to help."""
+    questions = template / "copier.yml"
+    now = questions.read_text(encoding="utf-8")
+    # Up to 0.5.0 a service had them too.
+    tools = r"kind != 'agent'( %}(?:src/{{ package_name }}/|tests/test_)(?:registry|tool))"
+    questions.write_text(re.sub(tools, r"kind == 'package'\1", now), encoding="utf-8")
+    before = _commit_all(template)
+    questions.write_text(now, encoding="utf-8")
+    _commit_all(template)
+    project = tmp_path / "demo"
+    answers = {"project_name": "demo", "database": "none", "frontend": "none"}
+    run_copy(str(template), project, answers, vcs_ref=before, defaults=True, quiet=True)
+    run(project, "uv", "sync", "--extra", "dev")
+    _git(project, "init", "-q")
+    _commit_all(project)
+
+    command = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(command, cwd=project, check=True, capture_output=True, text=True)
+
+    assert (project / "src" / "demo" / "registry.py").is_file()
+    with pytest.raises(AssertionError, match="has no line for them"):
+        run(project, "just", "test")
+    told = next(line.strip() for line in done.stderr.splitlines() if "git rm" in line)
+    _git(project, *told.split()[1:])
+    run(project, "just", "lint")
+    run(project, "just", "test")
 
 
 def test_an_update_takes_the_newest_release_and_not_what_came_after(

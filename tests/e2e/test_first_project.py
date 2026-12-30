@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 from projects import run_steps
 
 from copier_formwork.paths import template_root
@@ -30,6 +30,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     page.get_by_label("Name").fill("first-tool")
     expect(page.get_by_label("Folder")).to_have_value("~/projects/first-tool")
     page.get_by_label("Folder").fill(str(tmp_path / "used"))
+    page.get_by_label("Description").fill("Tracks shared expenses.")
+    page.get_by_label("Author").fill("Ada Lovelace")
     # Rust is chosen from the start, and an answer that only one language has goes with it.
     expect(page.get_by_role("radio", name="Rust", exact=True)).to_be_checked()
     expect(page.get_by_role("radio", name="SQLite")).to_be_checked()
@@ -38,6 +40,9 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("Python")
         expect(page.get_by_role("radio", name="Service")).to_be_checked()
         expect(page.get_by_role("radio", name="Postgres")).to_be_checked()
+        expect(page.get_by_role("radio", name="No evals")).to_be_checked()
+        choose("AI agent")
+        expect(page.get_by_role("radio", name="With evals")).to_be_checked()
         choose("Rust and C++")
         choose("No evals")
     choose(kind)
@@ -45,10 +50,13 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("alert")).to_contain_text("not empty")
 
-    page.get_by_label("Folder").fill(str(tmp_path / "my first tool"))
+    target = tmp_path / "my first tool"
+    page.get_by_label("Folder").fill(str(target))
     page.get_by_role("button", name="Create project").click()
     expect(page.get_by_role("heading", name="Project created")).to_be_visible()
 
+    assert "Tracks shared expenses." in (target / "README.md").read_text(encoding="utf-8")
+    assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
     run_steps(tmp_path, page.locator("pre").inner_text())
 
 
@@ -96,10 +104,31 @@ def test_nothing_is_cut_off_and_nothing_moves(
         expect(create).to_be_in_viewport(ratio=1)
 
 
+def test_a_finger_finds_each_answer(browser: Browser, wizard: str) -> None:
+    with browser.new_context(
+        viewport={"width": 375, "height": 667}, has_touch=True, is_mobile=True
+    ) as phone:
+        page = phone.new_page()
+        page.goto(wizard)
+        for answer in page.locator(".choices label:visible").all():
+            box = answer.bounding_box()
+            assert box and box["height"] >= 43.9
+            # The words stand in the middle of it.
+            words = answer.evaluate("""(answer) => {
+                const range = document.createRange();
+                range.selectNodeContents(answer);
+                const { top, height } = [...range.getClientRects()].at(-1);
+                return top + height / 2;
+            }""")
+            assert abs(words - (box["y"] + box["height"] / 2)) < 1.5
+
+
 def test_the_downloaded_answers_make_the_same_project(
     page: Page, wizard: str, tmp_path: Path
 ) -> None:
     page.goto(wizard)
+    page.get_by_label("Description").fill('Says "hi" to C:\\new people')
+    page.get_by_label("Author").fill('Ada "Countess" Lovelace')
     page.get_by_role("radio", name="Python").check()
     page.get_by_role("radio", name="No evals").check()
     with page.expect_download() as download:

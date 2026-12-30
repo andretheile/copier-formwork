@@ -1,6 +1,6 @@
 [project]
 name = "copier-formwork"
-version = "0.5.0"
+version = "0.6.0"
 description = "Start a Rust or Python project that is ready for real work: a Copier template with a wizard in your browser."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -39,6 +39,7 @@ dev = [
     "pytest-split>=0.10",
     "rust-just>=1.40",
     "ruff>=0.7.0",
+    "ty>=1.0.0",
 ]
 
 [build-system]
@@ -67,7 +68,7 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = [
-    "ignore:Using `httpx` with `starlette.testclient`:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient`:Warning",
 ]
 
 [tool.ruff]

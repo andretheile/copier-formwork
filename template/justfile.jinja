@@ -117,6 +117,7 @@ check: lint test e2e
 lint:
     uv run ruff format --check src tests
     uv run ruff check src tests
+    uv run ty check src tests
 {%- if native in ['rust', 'both'] %}
     for part in parts/*/Cargo.toml; do cargo fmt --check --manifest-path $part && uv run cargo clippy --manifest-path $part -- -D warnings || exit 1; done
 {%- endif %}

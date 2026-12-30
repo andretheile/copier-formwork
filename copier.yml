@@ -32,7 +32,15 @@ _message_after_update: |
 
   In Python, CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
 
-  In Python, `just check` now holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+  In Python, `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+
+  {% if language == 'python' and kind == 'service' %}
+  Since version 0.6.0 only an agent comes with `registry.py` and `tools/`. A service from before still has them, and `just check` fails until you decide. If you do not use them:
+
+    git rm -r src/{{ package_name }}/registry.py src/{{ package_name }}/tools tests/test_registry.py tests/test_tool_echo.py
+
+  If you do, add `"tools"` to `GROUPS` in `tests/test_microarchitecture.py`, and a line for them to chapter 5 of `docs/architecture/`.
+  {% endif %}
 
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
@@ -137,7 +145,7 @@ evals:
   choices:
     "Off": "off"
     "Pytest": pytest
-  default: "{% if language == 'python' %}pytest{% else %}off{% endif %}"
+  default: "{% if kind == 'agent' %}pytest{% else %}off{% endif %}"
   when: "{{ language == 'python' }}"
 
 python_version:
@@ -212,9 +220,9 @@ _exclude:
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
   - "{% if frontend != 'vite' %}docs/ui.md{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/agent.py{% endif %}"
-  - "{% if kind == 'package' %}src/{{ package_name }}/registry.py{% endif %}"
-  - "{% if kind == 'package' %}src/{{ package_name }}/tools{% endif %}"
-  - "{% if kind == 'package' %}tests/test_registry.py{% endif %}"
-  - "{% if kind == 'package' %}tests/test_tool_echo.py{% endif %}"
+  - "{% if kind != 'agent' %}src/{{ package_name }}/registry.py{% endif %}"
+  - "{% if kind != 'agent' %}src/{{ package_name }}/tools{% endif %}"
+  - "{% if kind != 'agent' %}tests/test_registry.py{% endif %}"
+  - "{% if kind != 'agent' %}tests/test_tool_echo.py{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/__main__.py{% endif %}"
   - "{% if evals == 'off' %}tests/evals{% endif %}"

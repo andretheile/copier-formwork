@@ -7,6 +7,7 @@ check: lint
 lint:
     uv run ruff format --check src tests
     uv run ruff check src tests
+    uv run ty check src tests
 
 fmt:
     uv run ruff format src tests
