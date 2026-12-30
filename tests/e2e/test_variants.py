@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -146,6 +147,36 @@ def mermaid(tmp_path_factory: pytest.TempPathFactory) -> Path:
     run(folder, "npm", "pack", "--silent", "mermaid@11.17.2")
     run(folder, "tar", "xf", "mermaid-11.17.2.tgz")
     return folder / "package" / "dist" / "mermaid.min.js"
+
+
+@pytest.mark.parametrize("name", VARIANTS)
+def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path) -> None:
+    """An agent takes each line at its word, also one about a part that this project lacks."""
+    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    text = (project / "AGENTS.md").read_text(encoding="utf-8")
+
+    recipes = json.loads(run(project, "just", "--dump", "--dump-format", "json"))["recipes"]
+    named = set(re.findall(r"`just ([\w-]+)", text))
+    assert "check" in named
+    assert not named - set(recipes)
+
+    package = f"src/{name.replace('-', '_')}"
+    made_later = ("feat/", "fix/", "chore/", "origin/", "test-results/", "e2e/test-results/")
+    for path in re.findall(r"`([\w.*/-]+(?:/|\.(?:md|py|rs|toml|ts)))`", text):
+        if path.startswith(("/", *made_later)):
+            continue
+        places = [path, f"{package}/{path}", f"**/{path}"]
+        assert any(any(project.glob(place)) for place in places), path
+
+    parts = {
+        "registry": f"{package}/registry.py",
+        "Postgres": f"{package}/adapters/postgres",
+        "FastAPI": f"{package}/api.py",
+        "frontend": "frontend",
+        "hooks": ".pre-commit-config.yaml",
+    }
+    for word, path in parts.items():
+        assert (word in text) == (project / path).exists(), word
 
 
 @pytest.mark.parametrize("name", VARIANTS)

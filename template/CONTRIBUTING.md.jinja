@@ -19,3 +19,16 @@ A change that a user can notice comes with an end-to-end test; they matter more 
 Run `just check` locally. CI runs the same recipes, side by side. Protect `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} on the host: no direct push, and {% if git_host == 'github' %}the check `check` is required. It passes only when all others of its workflow did{% else %}"Pipelines must succeed" is on{% endif %}.
 
 The scans for known holes stand beside the gate and do not block. What to do when one finds something is in `docs/runbooks/`.
+
+## Instructions for coding agents
+
+`AGENTS.md` goes into each session of a coding agent, and newer models take it more literally than older ones did. So a line that is no longer true, or that was written to push an older model, does harm.
+
+- Write down only what the code does not show: a command, a border, a limit, and the reason for it. Say it once, in a plain sentence. NEVER and CRITICAL make a newer model overdo it.
+- What a test or a linter can check belongs in `just check`.
+
+Go through the file when a new generation of models comes out, and when an agent did something odd because of a line in it:
+
+- In Claude Code, type `/doctor prompt-audit`. It lists what is outdated and proposes the changes.
+- Ask any other agent for each line that is untrue, stands there twice, contradicts another, or asks for what it does anyway.
+- Take out one thing at a time and watch the next tasks. Reasons, limits and safety rules stay.

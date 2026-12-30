@@ -74,6 +74,8 @@ Copier questions in `copier.yml` are the source of truth. The wizard must keep t
 uv run just check
 ```
 
+When a new generation of models comes out, type `/doctor prompt-audit` in Claude Code, here and in a freshly generated project: the audit does not read `template/AGENTS.md.jinja`. Then bring what it finds there into the template.
+
 End-to-end tests come first here too (`uv run just e2e`): one clicks through the wizard, and others generate a project of each kind and run that project's own checks. They need the network, Rust, a C++ compiler, npm, Docker and, once, `uv run playwright install chromium`. Without Rust, a C++ compiler, npm or Docker the tests that need them are skipped, but not in CI.
 
 `template/` is what Copier renders. `src/copier_formwork/` is the wizard and CLI.

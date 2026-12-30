@@ -13,8 +13,8 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 ## Layout
 
-- `copier.yml` — questions (source of truth)
-- `template/` — files rendered into new projects. What only one language has is excluded in `copier.yml`; a file that both have branches on `language`
+- `copier.yml` — questions (source of truth). Each answer changes a generated file besides the record of the answers, and the wizard asks no other questions
+- `template/` — files rendered into new projects. Their architecture diagrams stand only in `template/docs/architecture/`, so that one place has to stay true. What only one language has is excluded in `copier.yml`; a file that both have branches on `language`
 - `src/copier_formwork/` — CLI + Starlette wizard
 - `src/copier_formwork/static/wizard.html` — single-file UI; field names must match `copier.yml`
 - `tests/e2e/` — click through the wizard, generate the variants in `projects.py`, run their own `just check` and their CI jobs, and update one. Start here
@@ -23,13 +23,9 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 ## Do not
 
-- Put architecture mermaid in the generated README (keep it in `template/docs/architecture/`)
-- Add wizard questions that are not Copier answers
-- Add a question whose answer changes no generated file besides the record of the answers
 - Finish a change without an end-to-end test that shows it, or skip, retry or weaken one to get green
-- Bind the wizard to a public interface (localhost only)
+- Bind the wizard to a public interface: it writes files wherever a request says, and asks nobody to sign in
 - Make `rust` the default of `language` in `copier.yml`: updates would turn Python projects into Rust ones
-- Invent a second template root
 
 ## Definition of done
 
