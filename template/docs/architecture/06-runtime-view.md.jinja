@@ -1,0 +1,116 @@
+# 6. Runtime view
+
+How the parts work together, one scene for each way through them.
+
+{% if language == 'rust' -%}
+## Friends learn who pays whom
+
+```mermaid
+sequenceDiagram
+{%- if frontend == 'vite' %}
+  actor person as Person
+  participant web
+  participant server as crates/server
+  participant settle as crates/settle
+  person->>web: what somebody paid, and for whom
+  web->>server: POST /api/settle with all expenses so far
+  server->>settle: settle(expenses)
+  settle-->>server: payments
+  server-->>web: payments
+  web-->>person: who pays whom
+{%- elif kind == 'service' %}
+  actor program as Another program
+  participant server as crates/server
+  participant settle as crates/settle
+  program->>server: POST /api/settle with all expenses
+  server->>settle: settle(expenses)
+  settle-->>server: payments
+  server-->>program: payments
+{%- elif kind == 'cli' %}
+  actor person as Person
+  participant cli as crates/cli
+  participant settle as crates/settle
+  person->>cli: expenses as JSON
+  cli->>settle: settle(expenses)
+  settle-->>cli: payments
+  cli-->>person: a line for each payment
+{%- else %}
+  actor program as Another program
+  participant settle as crates/settle
+  program->>settle: settle(expenses)
+  settle-->>program: payments
+{%- endif %}
+```
+
+{% if kind == 'service' -%}
+The server keeps nothing between two requests. An expense that makes no sense, such as one of less than nothing, is refused before `crates/settle` sees it.
+
+## It starts, and is asked whether it is well
+
+It reads its settings and does not start with a wrong one. `/api/health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `/api/ready` answers once all that it needs is there. On `SIGTERM` it finishes what it is doing and ends.
+{%- elif kind == 'cli' -%}
+Input that is no list of expenses gives a sentence on standard error and a failing exit code, and nothing is printed.
+{%- else -%}
+There is an answer for every list of expenses, so a caller has no error to handle.
+{%- endif %}
+{%- elif kind == 'service' -%}
+## Somebody is greeted by name
+
+```mermaid
+sequenceDiagram
+{%- if frontend == 'vite' %}
+  actor person as Person
+  participant frontend
+{%- else %}
+  actor program as Another program
+{%- endif %}
+  participant http as adapters/http
+  participant domain
+{%- if frontend == 'vite' %}
+  person->>frontend: a name
+  frontend->>http: GET /api/hello, which nginx passes on as /hello
+{%- else %}
+  program->>http: GET /hello
+{%- endif %}
+  http->>domain: hello(name)
+  domain-->>http: the greeting
+{%- if frontend == 'vite' %}
+  http-->>frontend: the greeting
+  frontend-->>person: the greeting
+{%- else %}
+  http-->>program: the greeting
+{%- endif %}
+```
+
+## It is asked whether it is well
+
+`GET /health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `GET /ready` answers once all that it needs is there{% if database == 'postgres' %}: it asks Postgres through `adapters/postgres`{% endif %}.
+{%- elif kind == 'agent' -%}
+## Somebody uses a tool
+
+```mermaid
+sequenceDiagram
+  actor person as Person
+  participant agent as agent.py
+  participant registry as registry.py
+  participant tool as a tool in tools
+  person->>agent: "tool: text"
+  agent->>registry: which tool has this name
+  registry-->>agent: the tool
+  agent->>tool: text
+  tool-->>agent: its answer
+  agent-->>person: its answer
+```
+
+A line without a tool's name goes to `echo`.
+{%- else -%}
+## A program greets by name
+
+```mermaid
+sequenceDiagram
+  actor program as Another program
+  participant package as {{ package_name }}
+  program->>package: hello(name)
+  package-->>program: the greeting
+```
+{%- endif %}

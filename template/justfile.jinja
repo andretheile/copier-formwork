@@ -1,10 +1,15 @@
 {%- if language == 'rust' -%}
 # The one gate. CI runs it too.
-check: lint e2e test
+check: lint docs e2e test
 
 lint:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
+
+# Each crate has its line among the building blocks, and each line its crate.
+docs:
+    @for crate in crates/*/; do grep -qF "| \`$crate\` |" docs/architecture/05-building-blocks.md || { echo "docs/architecture/05-building-blocks.md has no line for $crate"; exit 1; }; done
+    @grep -o '^| `crates/[^`]*' docs/architecture/05-building-blocks.md | cut -c4- | while read -r crate; do test -d "$crate" || { echo "docs/architecture/05-building-blocks.md has a line for $crate, which is gone"; exit 1; }; done
 
 # The finished product as its user meets it. Start here.
 {%- if frontend == 'vite' %}

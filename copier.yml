@@ -21,6 +21,12 @@ _message_after_copy: |
   {% endif %}
 
   Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
+_message_after_update: |
+  Read `git status` and `git diff` before you commit.
+
+  An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
+
+    git show HEAD:docs/architecture/runtime.md
 
 project_name:
   type: str
@@ -141,6 +147,7 @@ _exclude:
   - "{% if git_host != 'gitlab' %}.gitlab-ci.yml{% endif %}"
   - "{% if git_host != 'gitlab' %}.gitlab{% endif %}"
   - "{% if kind != 'service' %}docker-compose.yml{% endif %}"
+  - "{% if kind != 'service' %}docs/architecture/07-deployment-view.md{% endif %}"
   - "{% if kind != 'service' %}Dockerfile{% endif %}"
   - "{% if kind != 'service' %}.dockerignore{% endif %}"
   - "{% if kind != 'service' or language != 'python' %}.env.example{% endif %}"

@@ -237,9 +237,11 @@
         "  AGENTS.md",
         "  README.md",
         "  justfile",
-        "  docs/architecture/context.md",
-        "  docs/architecture/runtime.md",
-        "  docs/architecture/data.md",
+        "  docs/architecture/01-introduction-and-goals.md",
+        "  docs/architecture/03-context-and-scope.md",
+        "  docs/architecture/05-building-blocks.md",
+        "  docs/architecture/06-runtime-view.md",
+        ...(state.kind === "service" ? ["  docs/architecture/07-deployment-view.md"] : []),
         "  docs/decisions/0001-template-defaults.md",
       ];
       if (state.git_host === "gitlab") {
@@ -391,7 +393,7 @@
         case 5:
           return `
             <h2>This is what you will get</h2>
-            <p class="lede">Same answers the CLI would write. Architecture mermaid lives under <code>docs/architecture/</code>, not in the README.</p>
+            <p class="lede">Same answers the CLI would write. The architecture has a chapter for each question in <code>docs/architecture/</code>, after arc42.</p>
             <pre class="preview">${escapeHtml(treePreview())}</pre>
             <p class="note">After generate: <code>git init</code>${state.integration_branch === "dev" ? ", branch <code>dev</code>" : ""}, then <code>just check</code>. Open an MR against ${state.integration_branch}.</p>`;
         case 6:

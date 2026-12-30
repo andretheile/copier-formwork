@@ -16,14 +16,17 @@ The project was created from copier-formwork so coding agents start inside a fix
 - Integration branch: `{{ integration_branch }}`
 - Frontend: `{{ frontend }}`
 - Database: `{{ database }}`
-{% if language == 'rust' %}
+{%- if language == 'rust' %}
 - Shape: a Cargo workspace. Each crate is a deep module behind a small interface
-{% elif kind == 'service' %}
+{%- elif kind == 'service' %}
 - Shape: modular monolith — `domain/` + `adapters/http/`{% if database == 'postgres' %} + `adapters/postgres/`{% endif %}; composition root `api.py`
-{% endif %}
-{% if language == 'python' %}- Evals: `{{ evals }}`
-{% endif %}
-Living architecture lives in `docs/architecture/`. This ADR is not updated when the graph changes; add `0002-…` instead.
+{%- endif %}
+{%- if language == 'python' %}
+- Evals: `{{ evals }}`
+{%- endif %}
+- Architecture docs: [arc42](https://arc42.org) in `docs/architecture/`, with only the chapters that have something to say
+
+This decision stays as it is when the project changes; add `0002-…` instead.
 
 ## Consequences
 

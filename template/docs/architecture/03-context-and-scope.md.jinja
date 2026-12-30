@@ -1,0 +1,34 @@
+# 3. Context and scope
+
+Who and what is around it. Everything here but {{ project_name }} itself is somebody else's.
+
+```mermaid
+flowchart LR
+{%- if kind == 'service' and frontend == 'vite' %}
+  person([Person]) -->|"browser, HTTP"| system["{{ project_name }}"]
+  program([Another program]) -->|"HTTP"| system
+{%- elif kind == 'service' %}
+  program([Another program]) -->|"HTTP"| system["{{ project_name }}"]
+{%- elif kind == 'package' %}
+  program([Another program]) -->|"calls"| system["{{ project_name }}"]
+{%- else %}
+  person([Person]) -->|"terminal"| system["{{ project_name }}"]
+{%- endif %}
+```
+
+| Neighbour | What they want of it | Over which way |
+|---|---|---|
+{%- if kind == 'service' %}
+{%- if frontend == 'vite' %}
+| Person | {% if language == 'rust' %}Learn who pays whom{% else %}Be greeted by name{% endif %} | The page, in a browser |
+{%- endif %}
+| Another program | The same{% if frontend != 'vite' %} as a person would: {% if language == 'rust' %}who pays whom{% else %}a greeting by name{% endif %}{% endif %} | {% if language == 'rust' %}`POST /api/settle`, JSON{% else %}`GET /hello`, JSON{% endif %} |
+{%- elif kind == 'package' %}
+| Another program | {% if language == 'rust' %}Learn who pays whom{% else %}Greet by name{% endif %} | {% if language == 'rust' %}`settle::settle`{% else %}`{{ package_name }}.hello`{% endif %} |
+{%- elif kind == 'cli' %}
+| Person | Learn who pays whom | The expenses as JSON on standard input, the payments as lines on standard output |
+{%- else %}
+| Person | Have a tool do something | `python -m {{ package_name }} "<tool>: <text>"` |
+{%- endif %}
+
+It calls nothing outside itself.

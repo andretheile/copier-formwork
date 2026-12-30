@@ -92,8 +92,8 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 - `tests/e2e/` — the product as its user meets it. Start here
 - `tests/` — the other tests: rules with many cases, architecture{% if kind != 'package' %}, registry{% endif %}
 {% endif -%}
-- `docs/architecture/` — **only** place for living mermaid (context, runtime, data, flows)
-- `docs/decisions/` — ADRs; do not edit old mermaid to match new code
+- `docs/architecture/` — how it is built and why, in the chapters of [arc42](https://arc42.org). The **only** place for living mermaid
+- `docs/decisions/` — its chapter 9, one file for each decision. Do not edit an old one to match new code
 - `docs/runbooks/` — how to run and recover, not architecture
 
 ## Do not
@@ -139,9 +139,8 @@ gh pr create --base {{ integration_branch }} --fill
 
 ## When you change code
 
-- Models or events → update `docs/architecture/data.md` in the same PR
-- New process, worker, or service → `docs/architecture/runtime.md`
-- New actor or external API → `docs/architecture/context.md`
+- What makes a chapter of `docs/architecture/` untrue → change the chapter in the same PR. Its [README](docs/architecture/README.md#keeping-it-true) says which one: a new part, a new way through the parts, a new neighbour, stored data
+- A choice that is hard to take back → a new file in `docs/decisions/`
 {% if language == 'rust' %}
 - New capability → its end-to-end test, then a crate in `crates/`{% if kind == 'service' %}, a route in `crates/server/src/api.rs`{% endif %}{% if frontend == 'vite' %} and a function in `web/src/api.ts`{% endif %}{% if kind == 'cli' %}, then its use in `crates/cli`{% endif %}
 {% elif kind == 'service' %}
@@ -149,7 +148,7 @@ gh pr create --base {{ integration_branch }} --fill
 {% endif %}
 {% if kind != 'package' and language == 'python' %}- New tool → register it in `src/{{ package_name }}/registry.py` and add `tests/test_tool_<name>.py`
 {% endif %}{% if frontend == 'vite' and language == 'python' %}- New HTTP route → add it on FastAPI **and** a function in `frontend/src/api.ts` in the same PR
-{% endif %}{% if database == 'postgres' %}- Schema or stored shape → `adapters/postgres/` only; update `docs/architecture/data.md`
+{% endif %}{% if database == 'postgres' %}- Schema or stored shape → `adapters/postgres/` only; describe it in `docs/architecture/08-concepts.md`
 {% endif %}- `just check` must pass before you stop
 
 ## Definition of done

@@ -1,0 +1,45 @@
+# Architecture of {{ project_name }}
+
+How it is built and why, for whoever works on it or decides about it. It follows [arc42](https://arc42.org), which has the same twelve chapters for every system. A chapter is here once there is something true to say in it.
+
+| Chapter | Read it for |
+|---|---|
+| [1. Introduction and goals](01-introduction-and-goals.md) | What it has to do, and which qualities decide in doubt |
+| [3. Context and scope](03-context-and-scope.md) | Who and what is around it |
+| [5. Building blocks](05-building-blocks.md) | The parts, and what each one hides |
+| [6. Runtime view](06-runtime-view.md) | How the parts work together, scene by scene |
+{%- if kind == 'service' %}
+| [7. Deployment view](07-deployment-view.md) | What runs where |
+{%- endif %}
+| [9. Decisions](../decisions/) | What was decided, against what, and why. One file for each |
+
+## Chapters that come when they are needed
+
+An empty chapter tells nobody anything, so add one when its time comes, under the name that arc42 gives it.
+
+| Chapter | Add it when |
+|---|---|
+| `02-constraints.md` | Something is given that you would not have chosen: a law, a device, a rule of the company |
+| `04-solution-strategy.md` | The decisions are many, and somebody new needs the whole idea on one page |
+{%- if kind != 'service' %}
+| `07-deployment-view.md` | It runs on a machine that is not its user's |
+{%- endif %}
+| `08-concepts.md` | A rule holds for all parts: which data there is and where, who may do what, how errors look |
+| `10-quality.md` | A goal of chapter 1 gets a number that can be measured |
+| `11-risks.md` | You know of something that can go wrong, or put off work on purpose |
+| `12-glossary.md` | Two people use one word for two things |
+
+## Keeping it true
+
+A chapter changes in the {{ 'merge request' if git_host == 'gitlab' else 'pull request' }} that makes it untrue, not afterwards.
+
+- **A part comes, changes what it offers, or goes:** [chapter 5](05-building-blocks.md). `just check` fails for a {% if language == 'rust' %}crate{% else %}package{% endif %} that has no place there.
+- **A new way through the parts:** a scene in [chapter 6](06-runtime-view.md).
+- **Something new outside that it talks to:** [chapter 3](03-context-and-scope.md).
+{%- if kind == 'service' %}
+- **A program, container or volume more or less:** [chapter 7](07-deployment-view.md).
+{%- endif %}
+- **What is stored, or its shape:** chapter 8, under the heading Data.
+- **A choice that is hard to take back, or that somebody will ask about:** a new file in [decisions](../decisions/). One that no longer holds stays, and names the one that replaced it.
+
+Say what a part is for and what it hides. How it does it is for its code. Tell nothing twice: rules for working on it are in [`AGENTS.md`](../../AGENTS.md), how to run it is in the [runbooks](../runbooks/README.md).

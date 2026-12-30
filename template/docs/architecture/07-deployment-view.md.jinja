@@ -1,0 +1,46 @@
+# 7. Deployment view
+
+What `docker-compose.yml` runs on one machine.
+
+```mermaid
+flowchart LR
+  user([User])
+  subgraph machine [One machine with Docker]
+{%- if language == 'rust' %}
+    app["app: one program{% if frontend == 'vite' %} and its page{% endif %}"]
+{%- else %}
+{%- if frontend == 'vite' %}
+    web["web: nginx with the page"] -->|"/api"| api["api: FastAPI"]
+{%- else %}
+    api["api: FastAPI"]
+{%- endif %}
+{%- if database == 'postgres' %}
+    api --> db[("db: Postgres")]
+{%- endif %}
+{%- endif %}
+  end
+{%- if language == 'rust' %}
+  user -->|"port 8000"| app
+{%- else %}
+{%- if frontend == 'vite' %}
+  user -->|"port 8080"| web
+{%- endif %}
+  user -->|"port 8000"| api
+{%- endif %}
+```
+
+| Container | Built from | What it keeps |
+|---|---|---|
+{%- if language == 'rust' %}
+| `app` | `Dockerfile`: the program{% if frontend == 'vite' %}, the built page{% endif %} and nothing else. It runs without root, on a file system that it cannot change | Nothing |
+{%- else %}
+| `api` | `Dockerfile` | Nothing |
+{%- if frontend == 'vite' %}
+| `web` | `frontend/Dockerfile` | Nothing |
+{%- endif %}
+{%- if database == 'postgres' %}
+| `db` | The official Postgres image | The volume `pgdata`. Its port is open to this machine only |
+{%- endif %}
+{%- endif %}
+
+It speaks HTTP without encryption. On a server, put a proxy with a certificate in front of it. How to start it is in the [runbooks](../runbooks/README.md).

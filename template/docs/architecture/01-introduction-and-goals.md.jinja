@@ -1,0 +1,20 @@
+# 1. Introduction and goals
+
+## What it has to do
+
+{{ description }}
+
+{% if language == 'rust' -%}
+So far it has one capability, the example that came with the template: it works out who pays whom, so that shared expenses are even.
+{%- else -%}
+So far it has one capability, the example that came with the template: it greets by name.
+{%- endif %}
+
+## Quality goals
+
+In doubt, the upper one decides. These two came with the template. Add what this product has to be above all, such as fast, safe or cheap to run; three to five are enough.
+
+| Goal | What it means here | How it is checked |
+|---|---|---|
+| 1. It works for whoever uses it | Everything it offers was used as its user does, on the finished product | The end-to-end tests |
+| 2. It is easy to change | A part hides much behind a small interface, so that a change stays inside one | {% if language == 'rust' %}The compiler: a crate uses only what is `pub` in the crates that its `Cargo.toml` names{% elif kind == 'service' %}`tests/test_microarchitecture.py`: `domain/` imports nothing else of the project{% else %}Review{% endif %} |
