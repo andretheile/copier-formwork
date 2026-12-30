@@ -16,7 +16,10 @@ FetchContent_Declare(
   SOURCE_SUBDIR CPP
 )
 FetchContent_MakeAvailable(clipper2)
-if(NOT MSVC)
-  # What a newer compiler warns of in the library is not for this project to fix.
+# What a newer compiler warns of in the library is not for this project to fix.
+if(MSVC)
+  # The library throws, and build.rs starts CMake without what lets it catch.
+  target_compile_options(Clipper2 PRIVATE /WX- /EHsc)
+else()
   target_compile_options(Clipper2 PRIVATE -Wno-error)
 endif()

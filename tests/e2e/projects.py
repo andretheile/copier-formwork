@@ -217,10 +217,13 @@ def generate(name: str, tmp_path: Path) -> Path:
 
 
 def docker_runs() -> bool:
-    if os.environ.get("CI"):
+    """Whether images for Linux can. GitHub's computers with Windows have a Docker without them."""
+    if os.environ.get("CI") and os.name != "nt":
         return True
-    found = shutil.which("docker") is not None
-    return found and subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+    if shutil.which("docker") is None:
+        return False
+    asked = ["docker", "info", "--format", "{{.OSType}}"]
+    return subprocess.run(asked, capture_output=True, text=True).stdout.strip() == "linux"
 
 
 @contextmanager

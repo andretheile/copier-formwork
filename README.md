@@ -24,7 +24,7 @@ uvx --from git+https://github.com/andretheile/copier-formwork copier-formwork wi
 uvx copier copy gh:andretheile/copier-formwork ./my-project
 ```
 
-All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own README says what else it needs, such as Rust or Docker.
+All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own README says what else it needs, such as Rust or Docker. On Windows, run the project's commands in Git Bash, which comes with [Git](https://git-scm.com).
 
 ## What you can build
 
@@ -88,7 +88,7 @@ You were given this address to start a project. This page is enough for that.
 
    Take this address even if you have a clone: the project keeps it, and gets later versions from there.
 
-3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker, and so does Postgres.
+3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker, and so does Postgres. On Windows, `just` works only in Git Bash; from PowerShell: `& 'C:\Program Files\Git\bin\bash.exe' -c 'just check'`.
 4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example. A service has no sign-in: tell the human, and add one before it holds what not everybody may see.
 
 | Question | Answers | If you say nothing |

@@ -1,7 +1,7 @@
 _subdirectory: template
 _min_copier_version: "9.6.0"
 _message_after_copy: |
-  Formwork is up. Next:
+  Formwork is up. Run this next (on Windows in Git Bash):
 
     cd "{{ _copier_conf.dst_path }}"
     git init
