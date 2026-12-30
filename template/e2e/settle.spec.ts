@@ -11,7 +11,7 @@ test('friends write down what they paid and see who pays whom', async ({ page })
     await page.getByLabel('Paid by').fill(payer)
     await page.getByLabel('Amount').fill(amount)
     await page.getByLabel('Shared by').fill(sharedBy)
-    await page.getByRole('button', { name: 'Add' }).click()
+    await page.getByRole('button', { name: 'Add expense' }).click()
   }
   const toBeEven = page.getByRole('list', { name: 'To be even' }).getByRole('listitem')
 
@@ -24,4 +24,11 @@ test('friends write down what they paid and see who pays whom', async ({ page })
   await expect(page.getByRole('list', { name: 'Paid' }).getByRole('listitem')).toHaveCount(2)
 
   expect(problems).toEqual([])
+})
+
+test('nothing is cut off on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
 })

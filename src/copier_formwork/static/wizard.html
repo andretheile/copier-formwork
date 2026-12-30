@@ -6,528 +6,364 @@
   <title>Copier Formwork</title>
   <style>
     :root {
-      --bg: #f4f1ea;
-      --bg-2: #fffdf8;
-      --ink: #1c1914;
-      --muted: #5c574e;
-      --line: #d9d2c5;
-      --accent: #1f5c4d;
-      --accent-soft: #e4f0eb;
-      --warn: #8a4b12;
-      --radius: 12px;
-      --font: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
-      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #161410;
-        --bg-2: #1e1b16;
-        --ink: #f3efe6;
-        --muted: #b4ad9f;
-        --line: #3a342b;
-        --accent: #8fbfb0;
-        --accent-soft: #24332e;
-        --warn: #e0a36a;
-      }
+      color-scheme: light dark;
+      --page: light-dark(#faf8f4, #161410);
+      --ink: light-dark(#1c1914, #f3efe6);
+      --soft: light-dark(#eeeae1, #2a261f);
+      --field: light-dark(#fff, #1e1b16);
+      --line: light-dark(#8d8577, #857d6f);
+      --chosen: light-dark(#1f5c4d, #8fbfb0);
+      --on-chosen: light-dark(#fff, #12140f);
+      --wrong: light-dark(#9c2f1c, #f0a08e);
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; }
+    [hidden] { display: none !important; }
     body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--sans);
-      line-height: 1.45;
-    }
-    .shell {
-      max-width: 760px;
-      margin: 0 auto;
-      padding: 40px 24px 80px;
-    }
-    header.top {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-    header.top h1 {
-      font-family: var(--font);
-      font-size: 1.65rem;
-      font-weight: 600;
       margin: 0;
-      letter-spacing: -0.02em;
-    }
-    header.top p { margin: 6px 0 0; color: var(--muted); font-size: 0.95rem; }
-    .stepper {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin: 0 0 28px;
-    }
-    .stepper button {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.78rem;
-      padding: 4px 0;
-      cursor: pointer;
-    }
-    .stepper button[aria-current="step"] { color: var(--ink); font-weight: 600; }
-    .stepper button:disabled { cursor: default; opacity: 0.45; }
-    .panel {
-      background: var(--bg-2);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 28px;
-    }
-    h2 {
-      font-family: var(--font);
-      font-size: 1.35rem;
-      margin: 0 0 8px;
-    }
-    .lede { color: var(--muted); margin: 0 0 22px; }
-    label.field {
-      display: block;
-      margin-bottom: 16px;
-    }
-    label.field span {
-      display: block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    input[type="text"], select {
-      width: 100%;
-      font: inherit;
+      background: var(--page);
       color: var(--ink);
-      background: var(--bg);
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    main { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
+    h1 { font-size: 1.6rem; margin: 0 0 1.5rem; outline: none; }
+    h2 { font-size: 1rem; margin: 0 0 0.8rem; color: var(--chosen); }
+    code, pre { font: 0.9rem/1.6 ui-monospace, monospace; }
+
+    /* The help stands in a column of its own, so that nothing moves when it changes. */
+    form { position: relative; display: grid; gap: 1rem; padding-right: 28rem; min-height: 24rem; }
+    .row { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; align-items: center; }
+    .title { font-weight: 600; }
+    .now .title { color: var(--chosen); }
+    .help {
+      display: none;
+      z-index: 1;
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 24rem;
+      padding: 1.25rem 1.5rem;
+      border-radius: 0.6rem;
+      background: var(--soft);
+    }
+    .now .help { display: block; }
+    .help p, dl, dd { margin: 0; }
+    dt { font-weight: 600; }
+    dd + dt { margin-top: 0.8rem; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 0.5rem 0.7rem;
       border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .cards {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-    @media (min-width: 640px) {
-      .cards.three { grid-template-columns: 1fr 1fr 1fr; }
-      .cards.two { grid-template-columns: 1fr 1fr; }
-    }
-    .card {
-      text-align: left;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      border-radius: 10px;
-      padding: 14px 14px 12px;
-      cursor: pointer;
+      border-radius: 0.4rem;
+      background: var(--field);
       color: inherit;
       font: inherit;
     }
-    .card strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
-    .card span { display: block; color: var(--muted); font-size: 0.82rem; }
-    .card[aria-pressed="true"] {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .row { display: grid; gap: 12px; margin-top: 12px; }
-    @media (min-width: 640px) {
-      .row.two { grid-template-columns: 1fr 1fr; }
-    }
-    pre.preview {
-      margin: 0;
-      padding: 14px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      font-size: 0.78rem;
-      overflow: auto;
-      white-space: pre;
-    }
-    .actions {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      margin-top: 22px;
-    }
-    button.btn {
+    .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .choices label { position: relative; padding: 0.5rem 0.9rem; border-radius: 0.4rem; background: var(--soft); cursor: pointer; }
+    .choices label:has(:checked) { background: var(--chosen); color: var(--on-chosen); }
+    .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    :focus-visible, .choices label:has(:focus-visible) { outline: 2px solid var(--chosen); outline-offset: 2px; }
+
+    .end { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.6rem 0 0 10rem; }
+    button {
+      padding: 0.6rem 0;
+      border: 0;
+      border-radius: 0.4rem;
+      background: none;
+      color: var(--chosen);
       font: inherit;
-      border-radius: 8px;
-      padding: 10px 16px;
       cursor: pointer;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--ink);
     }
-    button.btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #f7fffb;
+    button.next { min-width: 9.5rem; padding: 0.6rem 1.1rem; background: var(--ink); color: var(--page); }
+    button:disabled { cursor: default; opacity: 0.6; }
+    [role="alert"] { flex-basis: 100%; min-height: 1.45em; margin: 0.6rem 0 0; color: var(--wrong); }
+    pre { overflow: auto; padding: 1.25rem 1.5rem; border-radius: 0.6rem; background: var(--soft); }
+
+    @media (max-width: 62rem) {
+      form { padding: 0 0 18rem; }
+      .help { position: fixed; inset: auto 0 0; width: auto; max-height: 18rem; overflow: auto; border-radius: 0; }
     }
-    @media (prefers-color-scheme: dark) {
-      button.btn.primary { color: #12140f; }
+    @media (max-width: 36rem) {
+      .row { grid-template-columns: 1fr; gap: 0.3rem; }
+      .end { margin-left: 0; }
     }
-    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .note {
-      margin-top: 16px;
-      font-size: 0.85rem;
-      color: var(--muted);
-      border-left: 3px solid var(--accent);
-      padding-left: 12px;
-    }
-    .note.warn { border-left-color: var(--warn); }
-    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="top">
-      <div>
-        <h1>Copier Formwork</h1>
-        <p>Click through. Copier writes the project when you generate.</p>
+  <main>
+    <h1 tabindex="-1">New project</h1>
+
+    <!-- A field has the name of its question in copier.yml. What has data-if is shown, and sent, only with these answers. -->
+    <form>
+      <div class="row now">
+        <label class="title" for="project_name">Name</label>
+        <input type="text" id="project_name" name="project_name" value="my-service" required
+          pattern="[a-z][a-z0-9\-]*" title="Lowercase letters, digits and hyphens, with a letter first"
+          autocomplete="off" spellcheck="false" aria-describedby="help-name" />
+        <div class="help" id="help-name"><h2>Name</h2><p>Lowercase letters, digits and hyphens, with a letter first.</p></div>
       </div>
-    </header>
-    <nav class="stepper" aria-label="Steps" id="stepper"></nav>
-    <div class="panel" id="panel"></div>
-  </div>
+
+      <div class="row">
+        <label class="title" for="destination">Folder</label>
+        <input type="text" id="destination" name="destination" value="~/projects/my-service" required
+          autocomplete="off" spellcheck="false" aria-describedby="help-folder" />
+        <div class="help" id="help-folder"><h2>Folder</h2><p>A folder on this computer that is new or empty. <code>~</code> is your home folder.</p></div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-language" aria-describedby="help-language">
+        <span class="title" id="title-language">Language</span>
+        <div class="choices">
+          <label><input type="radio" name="language" value="rust" checked />Rust</label>
+          <label><input type="radio" name="language" value="python" />Python</label>
+        </div>
+        <div class="help" id="help-language">
+          <h2>Language</h2>
+          <dl>
+            <dt>Rust</dt>
+            <dd>Fast, and one small program to ship. The compiler finds many mistakes before a test does. Recommended.</dd>
+            <dt>Python</dt>
+            <dd>When a library that you need is in Python, or for an AI agent. Slow parts can be in Rust or C++.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-kind" aria-describedby="help-kind">
+        <span class="title" id="title-kind">Kind</span>
+        <div class="choices">
+          <label><input type="radio" name="kind" value="service" checked />Service</label>
+          <label data-if="language=rust"><input type="radio" name="kind" value="cli" />Command</label>
+          <label><input type="radio" name="kind" value="package" />Library</label>
+          <label data-if="language=python"><input type="radio" name="kind" value="agent" />AI agent</label>
+        </div>
+        <div class="help" id="help-kind">
+          <h2>Kind</h2>
+          <dl>
+            <dt>Service</dt>
+            <dd>Runs on a server and answers over HTTP: a web app, or an API for other programs.</dd>
+            <dt data-if="language=rust">Command</dt>
+            <dd data-if="language=rust">A program that you call in the terminal.</dd>
+            <dt>Library</dt>
+            <dd>Code that other programs use.</dd>
+            <dt data-if="language=python">AI agent</dt>
+            <dd data-if="language=python">A command with tools that a language model can call.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-frontend" aria-describedby="help-frontend" data-if="kind=service">
+        <span class="title" id="title-frontend">Page</span>
+        <div class="choices">
+          <label><input type="radio" name="frontend" value="vite" checked /><span data-if="language=rust">React page</span><span data-if="language=python">TypeScript page</span></label>
+          <label><input type="radio" name="frontend" value="none" />No page</label>
+        </div>
+        <div class="help" id="help-frontend">
+          <h2>Page</h2>
+          <dl>
+            <dt data-if="language=rust">React page</dt>
+            <dt data-if="language=python">TypeScript page</dt>
+            <dd>People use the service in a browser. You get a small page that works, with a test that clicks through it.</dd>
+            <dt>No page</dt>
+            <dd>Only other programs talk to the service.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-database" aria-describedby="help-database" data-if="language=python kind=service">
+        <span class="title" id="title-database">Database</span>
+        <div class="choices">
+          <label><input type="radio" name="database" value="postgres" checked />Postgres</label>
+          <label><input type="radio" name="database" value="none" />No database</label>
+        </div>
+        <div class="help" id="help-database">
+          <h2>Database</h2>
+          <dl>
+            <dt>Postgres</dt>
+            <dd>Runs in Docker beside the service, which is the only one that talks to it.</dd>
+            <dt>No database</dt>
+            <dd>The service stores nothing.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-native" aria-describedby="help-native" data-if="language=python">
+        <span class="title" id="title-native">Other parts</span>
+        <div class="choices">
+          <label><input type="radio" name="native" value="none" checked />None</label>
+          <label><input type="radio" name="native" value="rust" />Rust</label>
+          <label><input type="radio" name="native" value="cpp" />C++</label>
+          <label><input type="radio" name="native" value="both" />Rust and C++</label>
+        </div>
+        <div class="help" id="help-native">
+          <h2>Other parts</h2>
+          <dl>
+            <dt>None</dt>
+            <dd>All of it is in Python. You can add a part later.</dd>
+            <dt>Rust</dt>
+            <dd>For code of your own that has to be fast.</dd>
+            <dt>C++</dt>
+            <dd>For work that a C++ library does.</dd>
+            <dt>Rust and C++</dt>
+            <dd>A part in each.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-evals" aria-describedby="help-evals" data-if="language=python">
+        <span class="title" id="title-evals">Evals</span>
+        <div class="choices">
+          <label><input type="radio" name="evals" value="pytest" checked />With evals</label>
+          <label><input type="radio" name="evals" value="off" />No evals</label>
+        </div>
+        <div class="help" id="help-evals">
+          <h2>Evals</h2>
+          <dl>
+            <dt>With evals</dt>
+            <dd>A folder for tests that rate how good the answers of a language model are.</dd>
+            <dt>No evals</dt>
+            <dd>When no language model is involved.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-git_host" aria-describedby="help-git_host">
+        <span class="title" id="title-git_host">Git host</span>
+        <div class="choices">
+          <label><input type="radio" name="git_host" value="gitlab" checked />GitLab</label>
+          <label><input type="radio" name="git_host" value="github" />GitHub</label>
+        </div>
+        <div class="help" id="help-git_host">
+          <h2>Git host</h2>
+          <dl>
+            <dt>GitLab</dt>
+            <dd>Changes come as merge requests, and GitLab CI tests each one.</dd>
+            <dt>GitHub</dt>
+            <dd>Changes come as pull requests, and GitHub Actions tests each one.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-integration_branch" aria-describedby="help-integration_branch">
+        <span class="title" id="title-integration_branch">Merge into</span>
+        <div class="choices">
+          <label><input type="radio" name="integration_branch" value="dev" checked />dev, then main</label>
+          <label><input type="radio" name="integration_branch" value="main" />main</label>
+        </div>
+        <div class="help" id="help-integration_branch">
+          <h2>Merge into</h2>
+          <dl>
+            <dt>dev, then main</dt>
+            <dd>Changes collect in <code>dev</code>. A release brings them into <code>main</code>.</dd>
+            <dt>main</dt>
+            <dd>Each change goes into <code>main</code> when it is ready. Simpler, and usual for open source.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="end">
+        <button class="next">Create project</button>
+        <button type="button" id="download">Download answers</button>
+        <p role="alert"></p>
+      </div>
+    </form>
+
+    <section hidden>
+      <p>Run this in your terminal:</p>
+      <pre></pre>
+      <button type="button" class="next" id="copy">Copy commands</button>
+      <p id="fixed" hidden><code>copier update</code> will not work in this project, because this wizard does not know its own version.</p>
+    </section>
+  </main>
+
   <script>
-    const TEMPLATE = "gh:andretheile/copier-formwork";
-    const STEPS = ["Welcome", "Name", "Kind", "Git", "Parts", "Preview", "Done"];
+    const heading = document.querySelector("h1");
+    const form = document.querySelector("form");
+    const done = document.querySelector("section");
+    const create = form.querySelector(".next");
+    const problem = form.querySelector("[role=alert]");
+    const { project_name: projectName, destination: folder } = form.elements;
 
-    const state = {
-      step: 0,
-      project_name: "my-service",
-      destination: "~/projects/my-service",
-      language: "rust",
-      kind: "service",
-      git_host: "gitlab",
-      integration_branch: "dev",
-      frontend: "vite",
-      database: "postgres",
-      native: "none",
-      evals: "pytest",
-    };
-
-    const $ = (id) => document.getElementById(id);
-
-    // What the language or the kind rules out is not asked, and not sent.
-    function answers() {
-      const { step, destination, ...sent } = state;
-      if (sent.kind !== "service") delete sent.frontend;
-      if (sent.kind !== "service" || sent.language === "rust") delete sent.database;
-      if (sent.language === "rust") { delete sent.native; delete sent.evals; }
-      return sent;
-    }
-
-    function rustTree() {
-      const lines = ["  Cargo.toml", "  crates/settle/src/lib.rs"];
-      if (state.kind === "cli") lines.push("  crates/cli/src/main.rs", "  crates/cli/tests/e2e.rs");
-      if (state.kind === "package") lines.push("  crates/settle/tests/e2e.rs");
-      if (state.kind === "service") {
-        lines.push("  crates/server/src/api.rs", "  Dockerfile", "  docker-compose.yml");
-        lines.push(...(state.frontend === "vite" ? ["  web/src/App.tsx", "  e2e/settle.spec.ts"] : ["  crates/server/tests/e2e.rs"]));
-      }
-      return lines;
-    }
-
-    function treePreview() {
-      const pkg = state.project_name.replace(/-/g, "_");
-      const lines = [
-        `${state.project_name}/`,
-        "  AGENTS.md",
-        "  README.md",
-        "  justfile",
-        "  trivy.yaml",
-        "  docs/architecture/01-introduction-and-goals.md",
-        "  docs/architecture/03-context-and-scope.md",
-        "  docs/architecture/05-building-blocks.md",
-        "  docs/architecture/06-runtime-view.md",
-        ...(state.kind === "service" ? ["  docs/architecture/07-deployment-view.md"] : []),
-        "  docs/decisions/0001-template-defaults.md",
-      ];
-      if (state.git_host === "gitlab") {
-        lines.push("  .gitlab/merge_request_templates/Default.md");
-        lines.push("  .gitlab-ci.yml");
-      } else {
-        lines.push("  .github/pull_request_template.md");
-        lines.push("  .github/workflows/ci.yml");
-        lines.push("  .github/workflows/security.yml");
-      }
-      if (state.language === "rust") return [...lines, ...rustTree()].join("\n");
-      lines.push("  pyproject.toml", "  tests/e2e/test_greeting.py", "  tests/test_architecture.py");
-      if (state.kind !== "package") {
-        lines.push("  tests/test_registry.py");
-      }
-      if (state.kind === "package") {
-        lines.push(`  src/${pkg}/__init__.py`);
-      } else if (state.kind === "service") {
-        lines.push(`  src/${pkg}/api.py`);
-        lines.push(`  src/${pkg}/domain/hello.py`);
-        lines.push(`  src/${pkg}/adapters/http/router.py`);
-        lines.push("  Dockerfile");
-        lines.push("  docker-compose.yml");
-        if (state.frontend === "vite") {
-          lines.push("  frontend/src/api.ts");
-          lines.push("  frontend/Dockerfile");
-        }
-        if (state.database === "postgres") {
-          lines.push(`  src/${pkg}/adapters/postgres/ping.py`);
-        }
-      } else {
-        lines.push(`  src/${pkg}/agent.py`);
-        lines.push(`  src/${pkg}/registry.py`);
-      }
-      if (["rust", "both"].includes(state.native)) lines.push("  parts/names/src/lib.rs");
-      if (["cpp", "both"].includes(state.native)) lines.push("  parts/area/src/area.cpp");
-      if (state.evals !== "off") lines.push("  tests/evals/");
-      return lines.join("\n");
-    }
-
-    function answersYaml() {
-      return [
-        `# Answers for: copier copy --data-file formwork-answers.yml ${TEMPLATE} <folder>`,
-        // Quoted, because YAML reads a bare off as false.
-        ...Object.entries(answers()).map(([name, answer]) => `${name}: "${answer}"`),
-      ].join("\n");
-    }
-
-    function card(group, value, title, blurb) {
-      const on = state[group] === value;
-      return `<button type="button" class="card" aria-pressed="${on}" data-group="${group}" data-value="${value}">
-        <strong>${title}</strong><span>${blurb}</span>
-      </button>`;
-    }
-
-    function renderStepper() {
-      $("stepper").innerHTML = STEPS.map((name, i) => {
-        const current = i === state.step ? `aria-current="step"` : "";
-        const disabled = i > state.step ? "disabled" : "";
-        return `<button type="button" data-goto="${i}" ${current} ${disabled}>${i + 1} ${name}</button>`;
-      }).join("");
-    }
-
-    function view() {
-      switch (state.step) {
-        case 0:
-          return `
-            <h2>A project with the boring parts already decided</h2>
-            <p class="lede">CI, end-to-end tests, architecture docs, and rules for coding agents are included. A service starts as one program made of modules with small interfaces, so the product can grow.</p>
-            <p class="note">You are filling Copier answers. Generate writes a real folder on this machine. Opening the HTML as a file still lets you click through and download answers.</p>`;
-        case 1:
-          return `
-            <h2>What should it be called?</h2>
-            <p class="lede">Use a folder-friendly name. You can change the path in the helper later.</p>
-            <label class="field"><span>Project name</span>
-              <input type="text" id="project_name" value="${escapeAttr(state.project_name)}" autocomplete="off" />
-            </label>
-            <label class="field"><span>Destination folder (must be empty or new)</span>
-              <input type="text" id="destination" value="${escapeAttr(state.destination)}" autocomplete="off" />
-            </label>`;
-        case 2:
-          return `
-            <h2>What are you building?</h2>
-            <p class="lede">This changes the layout, CI, and docs — not just a label.</p>
-            <div class="cards two">
-              ${card("language", "rust", "Rust", "Recommended. Fast, one small program to ship, and the compiler keeps each module behind its interface.")}
-              ${card("language", "python", "Python", "When the libraries you need are in Python, or for an AI agent. What is too slow can be Rust or C++.")}
-            </div>
-            ${state.language === "rust" ? `
-            <div class="cards three" style="margin-top:10px">
-              ${card("kind", "service", "Service", "An HTTP API in one program and one image, with an optional page.")}
-              ${card("kind", "cli", "Command", "A program for the terminal.")}
-              ${card("kind", "package", "Library", "Crates for other programs. No HTTP server.")}
-            </div>` : `
-            <div class="cards three" style="margin-top:10px">
-              ${card("kind", "service", "Service", "Modular API (domain + adapters), Compose, optional SPA and Postgres.")}
-              ${card("kind", "package", "Library", "An installable Python package. No HTTP server.")}
-              ${card("kind", "agent", "Agent", "A CLI or worker with a tool registry.")}
-            </div>`}`;
-        case 3:
-          return `
-            <h2>How should git work?</h2>
-            <p class="lede">Feature work always goes through a merge request. Direct pushes to <code>dev</code> or <code>main</code> are not part of the template.</p>
-            <div class="cards two">
-              ${card("git_host", "gitlab", "GitLab", "Merge requests. Default wording in AGENTS.md.")}
-              ${card("git_host", "github", "GitHub", "Pull requests. Same rules, different files.")}
-            </div>
-            <div class="cards two" style="margin-top:10px">
-              ${card("integration_branch", "dev", "Integrate on dev", "Recommended. MR into dev; release MR into main.")}
-              ${card("integration_branch", "main", "Integrate on main", "Trunk-based. PRs go to main. Typical for public OSS.")}
-            </div>`;
-        case 4:
-          if (state.language === "rust") {
-            return `
-            <h2>What should come with it?</h2>
-            ${state.kind === "service" ? `
-            <p class="lede">One program serves the API and the page. The rules stand in crates of their own that know nothing of HTTP.</p>
-            <div class="cards two">
-              ${card("frontend", "vite", "Page with React", "Vite and TypeScript. The example works end to end, tested in a browser.")}
-              ${card("frontend", "none", "API only", "No browser app, and no Node needed. Its test asks over HTTP.")}
-            </div>
-            <p class="note">Postgres comes only with Python for now.</p>
-            ` : `
-            <p class="lede">Nothing more to choose here.</p>
-            `}`;
-          }
-          return `
-            <h2>What should come with it?</h2>
-            ${state.kind === "service" ? `
-            <p class="lede">The browser talks to FastAPI over HTTP. Postgres stays behind the API. Inside the API, domain stays off HTTP and SQL. Compose is how you run the set.</p>
-            <p class="note">Recommended for a service: Vite SPA + Postgres in Compose. The frontend client is <code>frontend/src/api.ts</code>.</p>
-            <div class="cards two">
-              ${card("frontend", "vite", "Vite + TypeScript", "SPA already calling /health and /hello. Vite proxies /api in dev; nginx in Compose.")}
-              ${card("frontend", "none", "API only", "No browser app. You can add a client later; keep it off the database.")}
-            </div>
-            <div class="cards two" style="margin-top:10px">
-              ${card("database", "postgres", "PostgreSQL", "Compose runs Postgres. FastAPI /ready pings it. No connection string in the frontend.")}
-              ${card("database", "none", "No database", "Stateless API. Add a store later in the backend only.")}
-            </div>
-            ` : `
-            <p class="lede">The defaults are enough. You can change them later with <code>copier update</code>.</p>
-            `}
-            <div class="row two">
-              <label class="field"><span>Parts in other languages</span>
-                <select id="native">
-                  ${[["none", "None"], ["rust", "Rust, for fast code of your own"], ["cpp", "C++, for a C++ library"], ["both", "Rust and C++"]]
-                    .map(([value, label]) => `<option value="${value}" ${state.native === value ? "selected" : ""}>${label}</option>`).join("")}
-                </select>
-              </label>
-              <label class="field"><span>Evals</span>
-                <select id="evals">
-                  <option value="off" ${state.evals === "off" ? "selected" : ""}>Off</option>
-                  <option value="pytest" ${state.evals === "pytest" ? "selected" : ""}>Folder for evaluation tests</option>
-                </select>
-              </label>
-            </div>`;
-        case 5:
-          return `
-            <h2>This is what you will get</h2>
-            <p class="lede">Same answers the CLI would write. The architecture has a chapter for each question in <code>docs/architecture/</code>, after arc42.</p>
-            <pre class="preview">${escapeHtml(treePreview())}</pre>
-            <p class="note">After generate: <code>git init</code>${state.integration_branch === "dev" ? ", branch <code>dev</code>" : ""}, then <code>just check</code>. Open an MR against ${state.integration_branch}.</p>`;
-        case 6:
-          return `
-            <h2>Answers ready</h2>
-            <p class="lede">Generate writes the project. The download is for running Copier yourself; its first line has the command.</p>
-            <pre class="preview">${escapeHtml(answersYaml())}</pre>
-            <p class="note warn" id="server-note"></p>`;
-        default:
-          return "";
+    function showWhatFits() {
+      const chosen = form.querySelector("[name=kind]:checked").closest("[data-if]");
+      if (chosen && !fits(chosen)) form.elements.kind.value = "service";
+      for (const element of form.querySelectorAll("[data-if]")) {
+        element.hidden = !fits(element);
+        for (const input of element.querySelectorAll("input")) input.disabled = element.hidden;
       }
     }
 
-    function actions() {
-      const back = state.step === 0
-        ? `<span></span>`
-        : `<button type="button" class="btn" data-nav="-1">Back</button>`;
-      let nextLabel = "Continue";
-      if (state.step === STEPS.length - 2) nextLabel = "Confirm";
-      if (state.step === STEPS.length - 1) {
-        return `<div class="actions">
-          ${back}
-          <div>
-            <button type="button" class="btn" id="download">Download answers</button>
-            <button type="button" class="btn primary" id="generate">Generate project</button>
-          </div>
-        </div>`;
-      }
-      return `<div class="actions">${back}<button type="button" class="btn primary" data-nav="1">${nextLabel}</button></div>`;
+    function fits(element) {
+      return element.dataset.if.split(" ").every((answer) => {
+        const [question, value] = answer.split("=");
+        return form.elements[question].value === value;
+      });
     }
 
-    function readFields() {
-      const name = $("panel").querySelector("#project_name");
-      const dest = $("panel").querySelector("#destination");
-      if (name) {
-        state.project_name = name.value.trim() || state.project_name;
-        state.destination = dest.value.trim() || `~/${state.project_name}`;
-      }
-      for (const name of ["native", "evals"]) {
-        const field = $("panel").querySelector(`#${name}`);
-        if (field) state[name] = field.value;
-      }
+    function showHelp(event) {
+      const row = event.target.closest(".row");
+      if (!row) return;
+      form.querySelector(".now").classList.remove("now");
+      row.classList.add("now");
     }
 
-    function escapeHtml(s) {
-      return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-    }
-    function escapeAttr(s) {
-      return escapeHtml(s).replace(/"/g, "&quot;");
-    }
-
-    function paint() {
-      renderStepper();
-      $("panel").innerHTML = view() + actions();
-      if (state.step === 6) {
-        const served = location.protocol === "http:" || location.protocol === "https:";
-        const note = $("panel").querySelector("#server-note");
-        note.textContent = served
-          ? "This page is served locally. Generate will call Copier on this machine (127.0.0.1 only)."
-          : "You opened this as a file. Generate cannot write a folder from the browser. Use the local helper, or download the answers and run Copier yourself.";
-        $("panel").querySelector("#generate").disabled = !served;
+    async function createProject(event) {
+      event.preventDefault();
+      create.disabled = true;
+      create.textContent = "Creating…";
+      problem.textContent = "";
+      try {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        }).catch(() => {
+          throw new Error("The wizard has stopped. Start it again in your terminal, and then create the project.");
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        done.querySelector("pre").textContent = result.steps.join("\n");
+        document.getElementById("fixed").hidden = result.updatable;
+        form.hidden = true;
+        done.hidden = false;
+        heading.textContent = "Project created";
+        heading.focus();
+      } catch (error) {
+        problem.textContent = error.message;
       }
+      create.disabled = false;
+      create.textContent = "Create project";
     }
 
     function downloadAnswers() {
-      const blob = new Blob([answersYaml() + "\n"], { type: "text/yaml" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "formwork-answers.yml";
-      a.click();
-      URL.revokeObjectURL(a.href);
+      const lines = ["# uvx copier copy --defaults --data-file formwork-answers.yml gh:andretheile/copier-formwork <folder>"];
+      for (const [question, answer] of new FormData(form)) {
+        // Quoted, because YAML reads a bare off as false.
+        if (question !== "destination") lines.push(`${question}: "${answer}"`);
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/yaml" }));
+      link.download = "formwork-answers.yml";
+      link.click();
+      URL.revokeObjectURL(link.href);
     }
 
-    async function generate() {
-      const btn = $("panel").querySelector("#generate");
-      btn.disabled = true;
-      btn.textContent = "Generating…";
-      try {
-        const res = await fetch("/api/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...answers(), destination: state.destination }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || res.statusText);
-        $("panel").querySelector("#server-note").textContent =
-          "Created " + data.path + ". Next: git init, branch from " + state.integration_branch + ", " + (state.language === "rust" ? "" : "uv sync --extra dev, ") + "just check." +
-          (data.updatable ? "" : " This install does not know its template version, so copier update will not work for the project.");
-        btn.textContent = "Done";
-      } catch (err) {
-        $("panel").querySelector("#server-note").textContent = String(err.message || err);
-        btn.textContent = "Generate project";
-        btn.disabled = false;
-      }
+    async function copyCommands(event) {
+      await navigator.clipboard.writeText(done.querySelector("pre").textContent);
+      event.target.textContent = "Copied";
     }
 
-    document.body.addEventListener("click", (e) => {
-      const goto = e.target.closest("[data-goto]");
-      if (goto && !goto.disabled) {
-        readFields();
-        state.step = Number(goto.dataset.goto);
-        paint();
-        return;
-      }
-      const nav = e.target.closest("[data-nav]");
-      if (nav) {
-        readFields();
-        state.step = Math.min(STEPS.length - 1, Math.max(0, state.step + Number(nav.dataset.nav)));
-        paint();
-        return;
-      }
-      const cardEl = e.target.closest(".card");
-      if (cardEl) {
-        state[cardEl.dataset.group] = cardEl.dataset.value;
-        const onlyIn = { agent: "python", cli: "rust" };
-        if ((onlyIn[state.kind] ?? state.language) !== state.language) state.kind = "service";
-        paint();
-        return;
-      }
-      if (e.target.id === "download") downloadAnswers();
-      if (e.target.id === "generate") generate();
+    // The folder has the project's name until somebody writes another one.
+    let proposed = folder.value;
+    projectName.addEventListener("input", () => {
+      if (folder.value === proposed) folder.value = proposed = `~/projects/${projectName.value}`;
     });
-
-    paint();
+    form.addEventListener("change", showWhatFits);
+    form.addEventListener("focusin", showHelp);
+    form.addEventListener("pointerover", showHelp);
+    form.addEventListener("submit", createProject);
+    document.getElementById("download").addEventListener("click", downloadAnswers);
+    document.getElementById("copy").addEventListener("click", copyCommands);
+    showWhatFits();
   </script>
 </body>
 </html>

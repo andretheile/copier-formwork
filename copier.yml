@@ -3,7 +3,7 @@ _min_copier_version: "9.6.0"
 _message_after_copy: |
   Formwork is up. Next:
 
-    cd {{ _copier_conf.dst_path }}
+    cd "{{ _copier_conf.dst_path }}"
     git init
     git add -A
     git commit -m "Initial commit from copier-formwork"
@@ -14,16 +14,19 @@ _message_after_copy: |
   {% if language == 'python' %}
     uv sync --extra dev
   {% endif %}
+  {% if frontend == 'vite' %}
+    {% if language == 'rust' %}just browser{% else %}uv run playwright install chromium{% endif %}
+  {% endif %}
     just check
   {% if language == 'rust' %}
 
-  The first `just check` writes the lock files. Commit them: CI and the image build from them.
+  The first `just check` writes the lock files. Commit them: CI{% if kind == 'service' %} and the image build{% else %} builds{% endif %} from them.
   {% else %}
 
   `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
   {% endif %}
 
-  Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
+  `AGENTS.md` says how to work here, and how to replace the example. Changes go into {{ integration_branch }} with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
 
@@ -201,6 +204,7 @@ _exclude:
   - "{% if database != 'postgres' %}tests/test_ready.py{% endif %}"
   - "{% if language != 'python' or frontend != 'vite' %}/frontend{% endif %}"
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
+  - "{% if frontend != 'vite' %}docs/ui.md{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/agent.py{% endif %}"
   - "{% if kind == 'package' %}src/{{ package_name }}/registry.py{% endif %}"
   - "{% if kind == 'package' %}src/{{ package_name }}/tools{% endif %}"

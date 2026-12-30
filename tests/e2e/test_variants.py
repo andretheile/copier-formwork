@@ -82,8 +82,10 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ),
         ("agent-github", "src/{package}/__main__.py", "    print(run(query))", "    run(query)"),
         ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
+        ("service-full", "frontend/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
+        ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
     ],
 )
 def test_the_end_to_end_tests_find_what_the_others_miss(
@@ -240,6 +242,8 @@ def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path)
     }
     for word, path in parts.items():
         assert (word in text) == (project / path).exists(), word
+    page = VARIANTS[name].get("frontend") == "vite"
+    assert ("(docs/ui.md)" in text) == (project / "docs" / "ui.md").is_file() == page
 
 
 @pytest.mark.parametrize("name", VARIANTS)

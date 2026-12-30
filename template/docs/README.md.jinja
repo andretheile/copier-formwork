@@ -4,6 +4,7 @@
 |------|------------|----------------|
 | [architecture/](architecture/README.md) | How it is built and why, in the chapters of [arc42](https://arc42.org) | In the change that makes a chapter untrue |
 | [decisions/](decisions/) | What was decided and why, frozen | New numbered file; never rewrite an old one |
-| [runbooks/](runbooks/) | Operate and recover | Run/deploy/incident steps |
+{% if frontend == 'vite' %}| [ui.md](ui.md) | How a page looks and speaks | When a page needs another rule |
+{% endif %}| [runbooks/](runbooks/) | Operate and recover | Run/deploy/incident steps |
 
 `README.md` and `AGENTS.md` are maps. They do not host architecture diagrams.

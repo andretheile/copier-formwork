@@ -38,25 +38,29 @@ export function App() {
         <label>
           Shared by <input name="sharedBy" placeholder="Ada, Ben" required />
         </label>
-        <button>Add</button>
+        <button>Add expense</button>
       </form>
       <p role="alert">{problem}</p>
-      <h2 id="paid">Paid</h2>
-      <ul aria-labelledby="paid">
-        {expenses.map(({ payer, cents, sharedBy }, nth) => (
-          <li key={nth}>
-            {payer} paid {money(cents)} for {sharedBy.join(', ')}
-          </li>
-        ))}
-      </ul>
-      <h2 id="even">To be even</h2>
-      <ul aria-labelledby="even">
-        {payments.map(({ from, to, cents }) => (
-          <li key={`${from} ${to}`}>
-            {from} pays {to} {money(cents)}
-          </li>
-        ))}
-      </ul>
+      {expenses.length > 0 && (
+        <>
+          <h2 id="paid">Paid</h2>
+          <ul aria-labelledby="paid">
+            {expenses.map(({ payer, cents, sharedBy }, nth) => (
+              <li key={nth}>
+                {payer} paid {money(cents)} for {sharedBy.join(', ')}
+              </li>
+            ))}
+          </ul>
+          <h2 id="even">To be even</h2>
+          <ul aria-labelledby="even">
+            {payments.map(({ from, to, cents }) => (
+              <li key={`${from} ${to}`}>
+                {from} pays {to} {money(cents)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </main>
   )
 }

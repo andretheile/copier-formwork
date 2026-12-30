@@ -1,6 +1,6 @@
 [project]
 name = "copier-formwork"
-version = "0.3.0"
+version = "0.4.0"
 description = "Start a Rust or Python project that is ready for real work: a Copier template with a wizard in your browser."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -16,6 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "copier>=9.6.0",
+    "jinja2>=3.1",
     "pyyaml>=6.0",
     "starlette>=0.41.0",
     "uvicorn[standard]>=0.32.0",
