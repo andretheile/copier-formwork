@@ -14,6 +14,10 @@ pub struct Settings {
     /// Where the database is. {% if database == 'postgres' %}The password is in it, so it stays out of logs{% else %}The file is made when it is missing{% endif %}.
     pub database_url: String,
 {%- endif %}
+{%- if worker == 'python' %}
+    /// Where the worker for dates is.
+    pub dates_url: String,
+{%- endif %}
 }
 
 /// Which setting is wrong, and why. The server does not start with it.
@@ -29,7 +33,7 @@ impl fmt::Display for Wrong {
 impl Error for Wrong {}
 
 impl Settings {
-    /// Reads `HOST` (127.0.0.1), `PORT` (8000){% if database == 'none' %} and `WEB_DIR` (none){% else %}, `WEB_DIR` (none) and `DATABASE_URL`, which has to be there,{% endif %} through `get`. One that is empty counts as not set.
+    /// Reads `HOST` (127.0.0.1), `PORT` (8000){% if database == 'none' and worker == 'none' %} and `WEB_DIR` (none){% else %}, `WEB_DIR` (none){% if worker == 'python' %}{% if database == 'none' %} and{% else %},{% endif %} `DATES_URL` (http://127.0.0.1:8001){% endif %}{% if database != 'none' %} and `DATABASE_URL`, which has to be there,{% endif %}{% endif %} through `get`. One that is empty counts as not set.
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<Self, Wrong> {
         let get = |name| get(name).filter(|value| !value.is_empty());
         let host = match get("HOST") {
@@ -40,12 +44,18 @@ impl Settings {
             Some(port) => port.parse().map_err(|_| Wrong(format!("PORT must be a port number, got \"{port}\"")))?,
             None => 8000,
         };
+{%- if worker == 'python' %}
+        let dates_url = get("DATES_URL").unwrap_or_else(|| "http://127.0.0.1:8001".to_owned());
+        if !dates_url.starts_with("http://") {
+            return Err(Wrong(format!("DATES_URL must be an address such as http://127.0.0.1:8001, got \"{dates_url}\"")));
+        }
+{%- endif %}
 {%- if database == 'none' %}
-        Ok(Self { address: SocketAddr::new(host, port), web: get("WEB_DIR").map(PathBuf::from) })
+        Ok(Self { address: SocketAddr::new(host, port), web: get("WEB_DIR").map(PathBuf::from){% if worker == 'python' %}, dates_url{% endif %} })
 {%- else %}
         let example = "{% if database == 'sqlite' %}sqlite:{{ project_name }}.db{% else %}postgres://user:password@host/name{% endif %}";
         let database_url = get("DATABASE_URL").ok_or_else(|| Wrong(format!("DATABASE_URL must say where the database is, such as {example}")))?;
-        Ok(Self { address: SocketAddr::new(host, port), web: get("WEB_DIR").map(PathBuf::from), database_url })
+        Ok(Self { address: SocketAddr::new(host, port), web: get("WEB_DIR").map(PathBuf::from), database_url{% if worker == 'python' %}, dates_url{% endif %} })
 {%- endif %}
     }
 }

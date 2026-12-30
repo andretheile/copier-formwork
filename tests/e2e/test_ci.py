@@ -120,11 +120,13 @@ def network(tmp_path: Path) -> Iterator[str]:
     run(tmp_path, "docker", "network", "rm", name)
 
 
-@pytest.mark.parametrize("name", ["agent-gitlab", "service-mixed", "rust-library", "rust-postgres"])
+@pytest.mark.parametrize("name", ["agent-gitlab", "service-mixed", "rust-api", "rust-postgres"])
 def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path, network: str) -> None:
     project = generate(name, tmp_path)
     if name.startswith("rust"):
         run(project, "cargo", "generate-lockfile")  # As the first `just check` does.
+    for worker in project.glob("workers/*/"):
+        run(worker, "uv", "lock")
     jobs = [_gitlab_job(project, job) for job in ("lint", "test", "e2e")]
     # Those of a service in Python need Docker, which no job has inside of ours.
     jobs = [job for job in jobs if not job["image"].startswith("ubuntu")]
@@ -146,12 +148,15 @@ def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path, network: 
     run(project, "docker", "run", "--rm", *where, first["image"], "bash", "-ec", script)
 
 
-def test_the_scans_find_what_should_not_be_there(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("name", "part"), [("service-bare", "."), ("rust-api", "workers/dates")])
+def test_the_scans_find_what_should_not_be_there(name: str, part: str, tmp_path: Path) -> None:
     """Only what is planted, not whether the rest is safe: that changes from one day to the next."""
     if not docker_runs():
         pytest.skip("Docker is not running")
-    project = generate("service-bare", tmp_path)
-    run(project, "uv", "add", "urllib3==1.26.4")
+    project = generate(name, tmp_path)
+    run(project / part, "uv", "add", "urllib3==1.26.4")
+    if name.startswith("rust"):
+        run(project, "cargo", "generate-lockfile")
     # In two halves, so that nobody finds a key in this file.
     (project / "notes.txt").write_text("aws_access_key_id = AKIA" + "QX7RLM2WNB4TZK5V\n", "utf-8")
     (project / "Dockerfile.job").write_text('FROM python:3.12\nCMD ["python"]\n', "utf-8")

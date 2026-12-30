@@ -45,8 +45,17 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("AI agent")
         expect(page.get_by_role("radio", name="With evals")).to_be_checked()
         choose("Rust and C++")
+        language_of_all = page.get_by_role("radiogroup", name="Language")
+        language_of_all.get_by_role("radio", name="Rust").check()
+        expect(page.get_by_role("radio", name="None")).to_be_checked()
+        choose("Python")
+        choose("Rust and C++")
+        choose("AI agent")
         choose("No evals")
     choose(kind)
+    if (language, kind) == ("Rust", "Service"):
+        choose("C++")
+        choose("In Python")
     choose("GitHub")
     branch = "main" if kind == "Service" else "dev"
     choose("main" if kind == "Service" else "dev, then main")
@@ -60,6 +69,8 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
 
     assert "Tracks shared expenses." in (target / "README.md").read_text(encoding="utf-8")
     assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
+    crates = {crate.name for crate in target.glob("crates/*/")}
+    assert ({"area", "dates"} <= crates) == ((language, kind) == ("Rust", "Service"))
     run_steps(tmp_path, page.locator("pre").inner_text())
     assert run(target, "git", "branch", "--show-current").strip() == branch
     run(target, "git", "rev-parse", "main")
@@ -90,13 +101,14 @@ def test_the_wizard_explains_each_answer_that_copier_takes(page: Page, wizard: s
     assert offered == taken
 
 
+@pytest.mark.parametrize("language", ["Rust", "Python"])
 @pytest.mark.parametrize(("width", "height"), [(1440, 800), (375, 667)])
 def test_nothing_is_cut_off_and_nothing_moves(
-    width: int, height: int, page: Page, wizard: str
+    width: int, height: int, language: str, page: Page, wizard: str
 ) -> None:
     page.set_viewport_size({"width": width, "height": height})
     page.goto(wizard)
-    page.get_by_role("radio", name="Python").check()
+    page.get_by_role("radio", name=language, exact=True).check()
     create = page.get_by_role("button", name="Create project")
     place = create.bounding_box()
     page.get_by_label("Name").focus()
@@ -134,7 +146,7 @@ def test_the_downloaded_answers_make_the_same_project(
     page.goto(wizard)
     page.get_by_label("Description").fill('Says "hi" to C:\\new people')
     page.get_by_label("Author").fill('Ada "Countess" Lovelace')
-    page.get_by_role("radio", name="Python").check()
+    page.get_by_role("radio", name="Python", exact=True).check()
     page.get_by_role("radio", name="No evals").check()
     with page.expect_download() as download:
         page.get_by_role("button", name="Download answers").click()

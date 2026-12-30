@@ -139,7 +139,7 @@
             <dt>Rust</dt>
             <dd>Fast, and one small program to ship. The compiler finds many mistakes before a test does. Recommended.</dd>
             <dt>Python</dt>
-            <dd>When a library that you need is in Python, or for an AI agent. Slow parts can be in Rust or C++.</dd>
+            <dd>When most of the work sits in Python libraries, or for an AI agent. Slow parts can be in Rust or C++.</dd>
           </dl>
         </div>
       </div>
@@ -205,25 +205,42 @@
         </div>
       </div>
 
-      <div class="row" role="radiogroup" aria-labelledby="title-native" aria-describedby="help-native" data-if="language=python">
+      <div class="row" role="radiogroup" aria-labelledby="title-native" aria-describedby="help-native">
         <span class="title" id="title-native">Other parts</span>
         <div class="choices">
           <label><input type="radio" name="native" value="none" checked />None</label>
-          <label><input type="radio" name="native" value="rust" />Rust</label>
+          <label data-if="language=python"><input type="radio" name="native" value="rust" />Rust</label>
           <label><input type="radio" name="native" value="cpp" />C++</label>
-          <label><input type="radio" name="native" value="both" />Rust and C++</label>
+          <label data-if="language=python"><input type="radio" name="native" value="both" />Rust and C++</label>
         </div>
         <div class="help" id="help-native">
           <h2>Other parts</h2>
           <dl>
             <dt>None</dt>
-            <dd>All of it is in Python. You can add a part later.</dd>
-            <dt>Rust</dt>
-            <dd>For code of your own that has to be fast.</dd>
+            <dd>You can add a part later.</dd>
+            <dt data-if="language=python">Rust</dt>
+            <dd data-if="language=python">For code of your own that has to be fast.</dd>
             <dt>C++</dt>
             <dd>For work that a C++ library does.</dd>
-            <dt>Rust and C++</dt>
-            <dd>A part in each.</dd>
+            <dt data-if="language=python">Rust and C++</dt>
+            <dd data-if="language=python">A part in each.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="row" role="radiogroup" aria-labelledby="title-worker" aria-describedby="help-worker" data-if="language=rust kind=service">
+        <span class="title" id="title-worker">Worker</span>
+        <div class="choices">
+          <label><input type="radio" name="worker" value="none" checked />No worker</label>
+          <label><input type="radio" name="worker" value="python" />In Python</label>
+        </div>
+        <div class="help" id="help-worker">
+          <h2>Worker</h2>
+          <dl>
+            <dt>No worker</dt>
+            <dd>The service is one program. You can add a worker later.</dd>
+            <dt>In Python</dt>
+            <dd>A second program beside the service, for work that only a Python library can do, such as running a language model.</dd>
           </dl>
         </div>
       </div>

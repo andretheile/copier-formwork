@@ -10,10 +10,10 @@
 {% endif %}just check
 ```
 
-You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %} The tests start a Postgres of their own, so Docker must run.{% endif %}
+You need [Rust](https://rustup.rs){% if native == 'none' and worker == 'none' %}{% if frontend == 'vite' %}, [just](https://just.systems) and [Node](https://nodejs.org) 22.12 or newer{% else %} and [just](https://just.systems){% endif %}{% else %}, [just](https://just.systems), [uv](https://docs.astral.sh/uv/){% if frontend == 'vite' %}, [Node](https://nodejs.org) 22.12 or newer{% endif %}{% if native == 'cpp' %}, [CMake](https://cmake.org) 3.28 or newer and a C++ compiler: `g++` on Linux, Xcode's command line tools on macOS{% endif %}{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %} The tests start a Postgres of their own, so Docker must run.{% endif %}
 
 {% if kind == 'service' -%}
-`just run` starts the server on `http://127.0.0.1:8000`, and `just up` its image in Docker.
+`just run` starts the server on `http://127.0.0.1:8000`{% if worker == 'python' %} with its worker beside it{% endif %}, and `just up` {% if worker == 'python' %}both{% else %}its image{% endif %} in Docker.
 {% elif kind == 'cli' -%}
 ```bash
 echo '[{"payer": "Ada", "cents": 3000, "shared_by": ["Ada", "Ben", "Cy"]}]' | cargo run --quiet

@@ -12,25 +12,43 @@ use axum::response::{IntoResponse, Response};
 {%- endif %}
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
+{%- if worker == 'python' %}
+use dates::{Dates, Question};
+{%- endif %}
+{%- if native == 'cpp' %}
+use serde::Deserialize;
+{%- endif %}
 use serde_json::{Value, json};
 {% if database == 'none' -%}
 use settle::{Expense, Payment};
 
-pub(crate) fn routes(web: Option<PathBuf>) -> Router {
+pub(crate) fn routes(web: Option<PathBuf>{% if worker == 'python' %}, dates: Dates{% endif %}) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/ready", get(ready).with_state(web))
         .route("/api/settle", post(settle))
+{%- if native == 'cpp' %}
+        .route("/api/covered", post(covered))
+{%- endif %}
+{%- if worker == 'python' %}
+        .route("/api/day", post(day).with_state(dates))
+{%- endif %}
 {%- else -%}
 use settle::{Expense, settle};
 use storage::Storage;
 
-pub(crate) fn routes(storage: Storage, web: Option<PathBuf>) -> Router {
+pub(crate) fn routes(storage: Storage, web: Option<PathBuf>{% if worker == 'python' %}, dates: Dates{% endif %}) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/ready", get(ready).with_state((storage.clone(), web)))
         .route("/api/groups/{group}", get(group))
         .route("/api/groups/{group}/expenses", post(add))
+{%- if native == 'cpp' %}
+        .route("/api/covered", post(covered))
+{%- endif %}
+{%- if worker == 'python' %}
+        .route("/api/day", post(day).with_state(dates))
+{%- endif %}
         .with_state(storage)
 {%- endif %}
         // Without these a mistyped address of the API would get the web app's page.
@@ -92,6 +110,36 @@ impl IntoResponse for Failed {
     fn into_response(self) -> Response {
         eprintln!("{}", self.0);
         (StatusCode::INTERNAL_SERVER_ERROR, "Something is wrong on the server. Try again later.").into_response()
+    }
+}
+{%- endif %}
+{%- if native == 'cpp' %}
+
+/// Outlines, each a list of its corners.
+#[derive(Deserialize)]
+struct Shapes {
+    outlines: Vec<Vec<(f64, f64)>>,
+}
+
+/// The area that the outlines cover together. 422 says what is wrong with one.
+async fn covered(Json(shapes): Json<Shapes>) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    // It only computes, so it does that where no other request waits for it.
+    match tokio::task::spawn_blocking(move || area::covered(&shapes.outlines)).await.expect("it has an answer for everything") {
+        Ok(area) => Ok(Json(json!({ "area": area }))),
+        Err(refused) => Err((StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": refused.to_string() })))),
+    }
+}
+{%- endif %}
+{%- if worker == 'python' %}
+
+/// The day that somebody meant, or null. Without the worker only this one does not work, and says so.
+async fn day(State(dates): State<Dates>, Json(question): Json<Question>) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    match dates.meant(&question).await {
+        Ok(day) => Ok(Json(json!({ "day": day }))),
+        Err(away) => {
+            eprintln!("{away}");
+            Err((StatusCode::SERVICE_UNAVAILABLE, Json(json!({ "error": "Days in words are not understood at the moment. Try again later." }))))
+        }
     }
 }
 {%- endif %}

@@ -10,7 +10,7 @@ How to run, deploy, and recover. Not architecture.
 {% endif %}just check
 ```
 
-You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %}
+You need [Rust](https://rustup.rs){% if native == 'none' and worker == 'none' %}{% if frontend == 'vite' %}, [just](https://just.systems) and [Node](https://nodejs.org) 22.12 or newer{% else %} and [just](https://just.systems){% endif %}{% else %}, [just](https://just.systems), [uv](https://docs.astral.sh/uv/){% if frontend == 'vite' %}, [Node](https://nodejs.org) 22.12 or newer{% endif %}{% if native == 'cpp' %}, [CMake](https://cmake.org) 3.28 or newer and a C++ compiler: `g++` on Linux, Xcode's command line tools on macOS{% endif %}{% endif %}. The first `just check` writes the lock files; commit them.{% if database == 'postgres' %}
 
 The tests start a Postgres of their own, so Docker must run.{% endif %}
 {% if kind == 'service' %}
@@ -30,6 +30,9 @@ just run
 | `HOST` | `127.0.0.1` | The address it listens on. The image sets `0.0.0.0` |
 | `PORT` | `8000` | The port. `0` takes any free one, and the program prints which |
 | `WEB_DIR` | none | The folder of the built page. Without it there is only the API |
+{%- if worker == 'python' %}
+| `DATES_URL` | `http://127.0.0.1:8001` | Where the worker for dates is. `just run` starts one on a free port, and Compose has its own |
+{%- endif %}
 {%- if database == 'sqlite' %}
 | `DATABASE_URL` | It does not start | Where the SQLite file is. `just run` takes `{{ project_name }}.db` in this folder, and the image `/data/{{ project_name }}.db` |
 {%- elif database == 'postgres' %}
@@ -38,7 +41,7 @@ just run
 
 ## Image
 
-`just up` builds and starts it, with `PORT` as its port on this computer. It asks itself whether it is well (`docker ps` shows the answer) and ends cleanly on `SIGTERM`.
+`just up` builds and starts it{% if worker == 'python' %} and its worker{% endif %}, with `PORT` as its port on this computer. It asks itself whether it is well (`docker ps` shows the answer) and ends cleanly on `SIGTERM`.
 {%- if database == 'postgres' %}
 
 `DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
@@ -86,6 +89,16 @@ just run
 `DB_PASSWORD` is the password of Postgres, and `app` without it. On a server, set one of letters and digits before the first start: Postgres takes it only then. `DB_PORT` is its port on this computer, 5432 without it.
 {%- endif %}
 {%- endif %}
+{%- endif %}
+{%- if worker == 'python' %}
+
+## When the worker is away
+
+Only `/api/day` stops working then, with a 503. The server's log (`docker compose logs app`) says why. Docker starts a worker that has ended again, but not one that hangs:
+
+```bash
+docker compose restart dates
+```
 {%- endif %}
 {%- if kind == 'service' %}
 
@@ -140,9 +153,9 @@ docker compose up --detach
 
 ## When a scan finds something
 
-`just scan`{% if language == 'python' and kind == 'service' %} looks through the files and `just scan-image` into the built image{% if frontend == 'vite' %}s{% endif %}{% else %} looks through the files{% endif %}, with [Trivy](https://trivy.dev). CI does the same for each {% if git_host == 'github' %}pull request and every Monday{% else %}merge request. For a run every week, add one on GitLab under "Build > Pipeline schedules"{% endif %}. A finding does not block a merge: most became known after the code was written.
+`just scan`{% if images_to_scan %} looks through the files and `just scan-image` into the built image{% if images_to_scan > 1 %}s{% endif %}{% else %} looks through the files{% endif %}, with [Trivy](https://trivy.dev). CI does the same for each {% if git_host == 'github' %}pull request and every Monday{% else %}merge request. For a run every week, add one on GitLab under "Build > Pipeline schedules"{% endif %}. A finding does not block a merge: most became known after the code was written.
 
-- **A package:** `{% if language == 'rust' %}cargo update NAME{% else %}uv lock --upgrade-package NAME{% endif %}`, or raise it where it is asked for.
+- **A package:** `{% if language == 'rust' %}cargo update NAME{% else %}uv lock --upgrade-package NAME{% endif %}`{% if worker == 'python' %}, in `workers/dates` `uv lock --upgrade-package NAME`{% endif %}, or raise it where it is asked for.
 {%- if kind == 'service' %}
 - **The system in an image:** build it again. If that is not enough, raise the version after `FROM` in the Dockerfile.
 {%- endif %}

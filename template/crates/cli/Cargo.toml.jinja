@@ -10,6 +10,9 @@ name = "{{ project_name }}"
 path = "src/main.rs"
 
 [dependencies]
+{%- if native == 'cpp' %}
+area = { path = "../area" }
+{%- endif %}
 serde_json.workspace = true
 settle.workspace = true
 

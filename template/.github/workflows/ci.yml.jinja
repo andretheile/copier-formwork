@@ -36,12 +36,18 @@ jobs:
 {%- if language == 'rust' %}
       - run: sudo apt-get update && sudo apt-get install --yes just
       - run: rustup toolchain install
+{%- if native == 'cpp' or worker == 'python' %}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+{%- endif %}
       # Keeps the crates of others compiled from one run to the next.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: {% raw %}${{ matrix.recipe }}{% endraw %}
       # The lock files are committed, and fit what the project asks for.
       - run: cargo fetch --locked
+{%- if worker == 'python' %}
+      - run: uv sync --locked --directory workers/dates
+{%- endif %}
 {%- if frontend == 'vite' %}
       - run: npm --prefix web ci && npm --prefix e2e ci && just browser
         if: startsWith(matrix.recipe, 'e2e')

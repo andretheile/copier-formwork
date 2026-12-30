@@ -18,6 +18,10 @@ The project was created from copier-formwork so coding agents start inside a fix
 - Database: `{{ database }}`{% if database != 'none' %}, behind {% if language == 'rust' %}the crate `storage`{% else %}`adapters/storage/`{% endif %}. When another one is worth it is in [chapter 8](../architecture/08-concepts.md){% endif %}
 {%- if language == 'rust' %}
 - Shape: a Cargo workspace. Each crate is a deep module behind a small interface
+- Parts in other languages: `{{ native }}`{% if native != 'none' %}, behind a crate that shows only Rust{% endif %}
+{%- if kind == 'service' %}
+- Worker: `{{ worker }}`{% if worker != 'none' %}, a program of its own, so that it can hang or be large without the server. Only one crate knows of it{% endif %}
+{%- endif %}
 {%- elif kind == 'service' %}
 - Shape: modular monolith — `domain/` + `adapters/http/`{% if database != 'none' %} + `adapters/storage/`{% endif %}; composition root `api.py`
 {%- endif %}

@@ -14,10 +14,23 @@ flowchart TB
   server --> storage["crates/storage"]
   storage --> settle
 {%- endif %}
+{%- if native == 'cpp' %}
+  server --> area["crates/area, around C++"]
+{%- endif %}
+{%- if worker == 'python' %}
+  server --> dates["crates/dates"]
+  dates -->|"HTTP"| worker["workers/dates, in Python"]
+{%- endif %}
 {%- elif kind == 'cli' %}
   cli["crates/cli"] --> settle["crates/settle"]
+{%- if native == 'cpp' %}
+  cli --> area["crates/area, around C++"]
+{%- endif %}
 {%- else %}
   settle["crates/settle"]
+{%- if native == 'cpp' %}
+  area["crates/area, around C++"]
+{%- endif %}
 {%- endif %}
 {%- elif kind == 'service' %}
 {%- if frontend == 'vite' %}
@@ -66,6 +79,13 @@ flowchart TB
 {%- endif %}
 {%- elif kind == 'cli' %}
 | `crates/cli/` | The program | The terminal: how input is read, how a payment is printed, and which exit code means what |
+{%- endif %}
+{%- if native == 'cpp' %}
+| `crates/area/` | How much ground outlines cover together | That a C++ library does it, Clipper2: how it is fetched and built, that it counts in whole numbers, and which way round an outline runs |
+{%- endif %}
+{%- if worker == 'python' %}
+| `crates/dates/` | Which day somebody meant with their words | That another program works it out: where it is, how it is asked, and how long to wait for it |
+| `workers/dates/` | The same, in Python, because the library that knows so many languages is | The library and its settings. Only `crates/dates` calls it |
 {%- endif %}
 {%- if frontend == 'vite' %}
 | `web/` | The page | What people see and press. In it, `web/src/api.ts` hides the API's addresses and field names |

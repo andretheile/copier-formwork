@@ -139,13 +139,8 @@ def test_visits_are_counted(database_url: str) -> None:
 }
 
 
-@pytest.mark.parametrize("name", COUNT)
-def test_a_service_that_has_grown_moves_to_another_database(
-    name: str, template: Path, tmp_path: Path
-) -> None:
-    """Without a change to what the project has written itself."""
-    if not docker_runs():
-        pytest.skip("Docker is not running")
+def _grown(name: str, tmp_path: Path) -> Path:
+    """A project that has written something itself, and committed it."""
     answers = {**VARIANTS[name], "project_name": "demo", "frontend": "none"}
     project = server.generate_project(tmp_path / "demo", answers)
     rust = name.startswith("rust")
@@ -164,13 +159,38 @@ def test_a_service_that_has_grown_moves_to_another_database(
     run(project, "just", "lint")
     _git(project, "init", "-q")
     _commit_all(project)
+    return project
+
+
+@pytest.mark.parametrize("name", COUNT)
+def test_a_service_that_has_grown_moves_to_another_database(
+    name: str, template: Path, tmp_path: Path
+) -> None:
+    """Without a change to what the project has written itself."""
+    if not docker_runs():
+        pytest.skip("Docker is not running")
+    project = _grown(name, tmp_path)
+    rust = name.startswith("rust")
 
     run_update(project, data={"database": "postgres"}, defaults=True, overwrite=True, quiet=True)
 
-    driver = code if rust else storage / "database.py"
-    assert ("PgPool" if rust else "psycopg") in driver.read_text(encoding="utf-8")
+    driver = "crates/storage/src/lib.rs" if rust else "src/demo/adapters/storage/database.py"
+    assert ("PgPool" if rust else "psycopg") in (project / driver).read_text(encoding="utf-8")
     for recipe in ("lint", "docs", "test", "e2e") if rust else ("lint", "test", "e2e"):
         run(project, "just", recipe)
+
+
+def test_a_rust_service_that_has_grown_gets_parts_in_other_languages(
+    template: Path, tmp_path: Path
+) -> None:
+    project = _grown("rust-sqlite", tmp_path)
+
+    parts = {"native": "cpp", "worker": "python"}
+    run_update(project, data=parts, defaults=True, overwrite=True, quiet=True)
+
+    run(project, "just", "check")
+    tests = (project / "crates/server/tests/e2e.rs").read_text(encoding="utf-8")
+    assert "covered" in tests and "vor drei Tagen" in tests
 
 
 @pytest.mark.parametrize(

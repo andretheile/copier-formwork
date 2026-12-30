@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   # Trivy, as trivy.yaml says.
-{%- if language == 'python' and kind == 'service' %}
+{%- if images_to_scan %}
   scan:
     name: {% raw %}${{ matrix.recipe }}{% endraw %}
     runs-on: ubuntu-latest
@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
 {%- if language == 'rust' %}
       - run: sudo apt-get update && sudo apt-get install --yes just
-      - run: just scan
+      - run: just {% if images_to_scan %}{% raw %}${{ matrix.recipe }}{% endraw %}{% else %}scan{% endif %}
 
   cargo-deny:
     runs-on: ubuntu-latest
@@ -47,7 +47,7 @@ jobs:
 
 {%- else %}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uvx --from rust-just just {% if kind == 'service' %}{% raw %}${{ matrix.recipe }}{% endraw %}{% else %}scan{% endif %}
+      - run: uvx --from rust-just just {% if images_to_scan %}{% raw %}${{ matrix.recipe }}{% endraw %}{% else %}scan{% endif %}
 
   pip-audit:
     runs-on: ubuntu-latest

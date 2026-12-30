@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import re
-import socket
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import pytest
-from projects import docker_runs, generate, run
+from projects import ask, generate, in_docker, run
 
 
 class Service:
@@ -27,14 +23,7 @@ class Service:
 
     def ask(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
         """What it answers to a request, or to a body that is sent to it."""
-        data = None if body is None else json.dumps(body).encode()
-        headers = {"content-type": "application/json"}
-        request = urllib.request.Request(f"{self._address}{path}", data, headers)
-        try:
-            with urllib.request.urlopen(request, timeout=20) as answer:
-                return answer.status, json.load(answer)
-        except urllib.error.HTTPError as error:
-            return error.code, error.read().decode()
+        return ask(f"{self._address}{path}", body)
 
     def store(self, name: str) -> int:
         """Stores something with this name, and gives the status."""
@@ -60,27 +49,9 @@ class Service:
 def service(
     request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Service]:
-    if not docker_runs():
-        pytest.skip("Docker is not running")
     project = generate(request.param, tmp_path)
-    # As the first `just check` does.
-    if (project / "Cargo.toml").exists():
-        run(project, "cargo", "generate-lockfile")
-    if (project / "web").exists():
-        run(project, "npm", "--prefix", "web", "install", "--package-lock-only")
-    with socket.socket() as free:
-        free.bind(("127.0.0.1", 0))
-        port = str(free.getsockname()[1])
-    monkeypatch.setenv("COMPOSE_PROJECT_NAME", f"formwork-{port}")
-    for name in ("PORT", "API_PORT"):
-        monkeypatch.setenv(name, port)
-    for name in ("WEB_PORT", "DB_PORT"):
-        monkeypatch.setenv(name, "0")
-    try:
-        run(project, "docker", "compose", "up", "--build", "--wait")
-        yield Service(project, f"http://127.0.0.1:{port}")
-    finally:
-        run(project, "docker", "compose", "down", "--volumes", "--rmi", "local")
+    with in_docker(project, monkeypatch) as address:
+        yield Service(project, address)
 
 
 def test_what_is_stored_lasts_and_comes_back_from_a_backup(service: Service) -> None:

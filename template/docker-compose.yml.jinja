@@ -7,15 +7,36 @@ services:
 {%- if database == 'sqlite' %}
     volumes:
       - data:/data
-{%- elif database == 'postgres' %}
+{%- endif %}
+{%- if database == 'postgres' or worker == 'python' %}
     environment:
+{%- if database == 'postgres' %}
       DATABASE_URL: postgres://app:${DB_PASSWORD:-app}@db/app
+{%- endif %}
+{%- if worker == 'python' %}
+      DATES_URL: http://dates:8000
+{%- endif %}
+{%- endif %}
+{%- if database == 'postgres' %}
     depends_on:
       db:
         condition: service_healthy
 {%- endif %}
     read_only: true
     restart: unless-stopped
+{%- if worker == 'python' %}
+
+  # Only the app reaches it: it has no port outside.
+  dates:
+    build: ./workers/dates
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    read_only: true
+    restart: unless-stopped
+{%- endif %}
 {%- if database == 'sqlite' %}
 
 volumes:

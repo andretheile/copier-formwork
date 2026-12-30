@@ -27,7 +27,10 @@ flowchart LR
 | Another program | Learn which known name somebody meant | `POST /closest`, JSON |
 {%- endif %}
 {%- if native in ['cpp', 'both'] %}
-| Another program | Learn how much ground outlines cover together | `POST /covered`, JSON |
+| Another program | Learn how much ground outlines cover together | `POST {% if language == 'rust' %}/api{% endif %}/covered`, JSON |
+{%- endif %}
+{%- if worker == 'python' %}
+| Another program | Learn which day somebody meant with their words | `POST /api/day`, JSON |
 {%- endif %}
 {%- elif kind == 'package' %}
 | Another program | {% if language == 'rust' %}Learn who pays whom{% else %}Greet by name{% endif %} | {% if language == 'rust' %}`settle::settle`{% else %}`{{ package_name }}.hello`{% endif %} |
@@ -35,10 +38,13 @@ flowchart LR
 | Another program | Learn which known name somebody meant | `{{ package_name }}.closest` |
 {%- endif %}
 {%- if native in ['cpp', 'both'] %}
-| Another program | Learn how much ground outlines cover together | `{{ package_name }}.covered` |
+| Another program | Learn how much ground outlines cover together | `{% if language == 'rust' %}area::{% else %}{{ package_name }}.{% endif %}covered` |
 {%- endif %}
 {%- elif kind == 'cli' %}
 | Person | Learn who pays whom | The expenses as JSON on standard input, the payments as lines on standard output |
+{%- if native == 'cpp' %}
+| Person | Learn how much ground outlines cover together | `{{ project_name }} covered`, with the outlines as JSON on standard input |
+{%- endif %}
 {%- else %}
 | Person | Have a tool do something | `python -m {{ package_name }} "<tool>: <text>"` |
 {%- endif %}

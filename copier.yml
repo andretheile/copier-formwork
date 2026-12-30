@@ -133,14 +133,29 @@ database:
 
 native:
   type: str
-  help: A part in another language (Python only), for what Python is too slow for or only a C++ library can do.
+  help: A part in another language, for what only a C++ library can do or, in a Python project, for what Python is too slow for.
   choices:
-    "None — Python only": none
-    "Rust — for fast code of your own": rust
+    "None": none
+    "Rust — for fast code of your own (in Python)":
+      value: rust
+      validator: "{% if language != 'python' %}Only in Python: in Rust all of it is fast.{% endif %}"
     "C++ — for work that sits in a C++ library": cpp
-    "Rust and C++ — a part in each": both
+    "Rust and C++ — a part in each (in Python)":
+      value: both
+      validator: "{% if language != 'python' %}Only in Python: in Rust all of it is fast.{% endif %}"
   default: none
-  when: "{{ language == 'python' }}"
+
+worker:
+  type: str
+  help: A second program beside a Rust service, for work that only a Python library can do, such as a language model or a document's text.
+  choices:
+    "None": none
+    "Python — with an image and packages of its own":
+      value: python
+      # Without this, `--data worker=python` would get through although nobody is asked.
+      validator: "{% if language != 'rust' or kind != 'service' %}Only for a service in Rust.{% endif %}"
+  default: none
+  when: "{{ language == 'rust' and kind == 'service' }}"
 
 evals:
   type: str
@@ -166,6 +181,19 @@ trivy:
   default: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
   when: false
 
+images_to_scan:
+  # Never asked. How many images hold more than what the files say: a system, or what is installed in it. The one of a
+  # plain Rust service is a static program and nothing else.
+  type: int
+  default: "{% if kind != 'service' %}0{% elif language == 'python' %}{{ 2 if frontend == 'vite' else 1 }}{% else %}{{ 2 if worker == 'python' else 1 if native == 'cpp' else 0 }}{% endif %}"
+  when: false
+
+clang_format:
+  # Never asked. Another version may want other line breaks, so a project without a lock file for it names one here.
+  type: str
+  default: "23.1.8"
+  when: false
+
 author_name:
   type: str
   help: Author name for the package and the NOTICE.
@@ -180,7 +208,7 @@ _exclude:
   - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rust-toolchain.toml{% endif %}"
   - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rustfmt.toml{% endif %}"
   - "{% if native not in ['cpp', 'both'] %}/.clang-format{% endif %}"
-  - "{% if native == 'none' %}/parts{% endif %}"
+  - "{% if native == 'none' or language != 'python' %}/parts{% endif %}"
   - "{% if native not in ['rust', 'both'] %}/parts/names{% endif %}"
   - "{% if native not in ['cpp', 'both'] %}/parts/area{% endif %}"
   - "{% if native not in ['rust', 'both'] %}/src/{{ package_name }}/adapters/http/names.py{% endif %}"
@@ -196,6 +224,12 @@ _exclude:
   - "{% if language != 'rust' or kind != 'service' or git_host != 'github' %}/deny.toml{% endif %}"
   - "{% if language != 'rust' %}/crates{% endif %}"
   - "{% if kind != 'service' %}/crates/server{% endif %}"
+  - "{% if native != 'cpp' %}/crates/area{% endif %}"
+  - "{% if kind != 'package' %}/crates/area/tests/e2e.rs{% endif %}"
+  - "{% if native != 'cpp' %}/e2e/area.spec.ts{% endif %}"
+  - "{% if worker == 'none' %}/crates/dates{% endif %}"
+  - "{% if worker == 'none' %}/workers{% endif %}"
+  - "{% if worker == 'none' %}/e2e/dates.spec.ts{% endif %}"
   - "{% if database == 'none' %}/crates/storage{% endif %}"
   - "{% if frontend == 'vite' %}/crates/server/tests/e2e.rs{% endif %}"
   - "{% if kind != 'cli' %}/crates/cli{% endif %}"

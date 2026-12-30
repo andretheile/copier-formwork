@@ -35,7 +35,11 @@ All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own R
 | **Library** | A workspace of crates | An installable package |
 | **AI agent** | | A command with a registry of tools |
 
-A Python project can have parts in Rust, for fast code of your own, and in C++, for work that sits in a C++ library.
+One project can mix languages, and each part hides behind a small interface:
+
+- **C++** in both, for work that sits in a C++ library.
+- **Rust** in a Python project, for fast code of your own.
+- **Python** beside a Rust service, as a second program for work that only a Python library can do.
 
 ## What each project has
 
@@ -60,7 +64,8 @@ Your own changes stay. Where both sides changed the same lines, you get a confli
 
 - This takes the newest [release](https://github.com/andretheile/copier-formwork/releases). If your project is already newer than that, Copier says that you are downgrading, and changes nothing. Add `--vcs-ref HEAD` for what is on `main`.
 - Keep `.copier-answers.yml`: Copier finds the template and your answers in it.
-- To add a part in another language to a Python project: `uvx copier update --data native=rust` (or `cpp`, or `both`).
+- To add a part in C++: `uvx copier update --data native=cpp`. In a Python project also `rust` or `both`.
+- To add a worker in Python to a Rust service: `uvx copier update --data worker=python`.
 - To change the database of a service: `uvx copier update --data database=postgres` (or `sqlite`). Only one module knows which one it is. What is already stored does not move by itself.
 - A project made with the wizard before 2026-12-30 names a temporary folder there. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
 
@@ -83,13 +88,14 @@ You were given this address to start a project. This page is enough for that.
 | Question | Answers | If you say nothing |
 |---|---|---|
 | `project_name` | Lowercase letters, digits and hyphens | `my-service` |
-| `language` | `rust`: the first choice. `python`: when a library that you need is in Python, or for an AI agent | `python` |
+| `language` | `rust`: the first choice. `python`: when most of the work sits in Python libraries, or for an AI agent | `python` |
 | `kind` | `service`: answers over HTTP. `cli`: a command, only in Rust. `package`: a library. `agent`: an AI agent, only in Python | `service` |
 | `git_host` | `github`, `gitlab` | `gitlab` |
 | `integration_branch` | `main`: every change is merged there, which is simpler. `dev`: changes collect there until a release | `dev` |
 | `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
 | `database` | Only for a service. `sqlite`: one file, and enough while one program on one machine writes. `postgres`: when several write, or the machine does not keep its files. `none` | `sqlite` in Python, `none` in Rust |
-| `native` | Only in Python. `rust`: a part for fast code. `cpp`: a part for a C++ library. `both`, `none` | `none` |
+| `native` | `cpp`: a part for a C++ library. Only in Python: `rust`, a part for fast code, and `both`. `none` | `none` |
+| `worker` | Only for a service in Rust. `python`: a second program, for work that only a Python library can do. `none` | `none` |
 | `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` for an agent, `off` otherwise |
 
 [copier.yml](copier.yml) also asks for `description`, `author_name` (`TODO` until you give one), and in Python `package_name` and `python_version`.

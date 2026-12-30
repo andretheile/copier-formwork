@@ -88,3 +88,30 @@ fn friends_write_down_what_they_paid_and_learn_who_pays_whom() {
     assert_eq!(group, json!({ "expenses": paid, "payments": payments }));
 }
 {%- endif %}
+{%- if native == 'cpp' or worker == 'python' %}
+
+/// What a new service answers to this.
+fn ask(path: &str, body: Value) -> Value {
+{%- if database == 'sqlite' %}
+    let folder = TempDir::new().unwrap();
+{%- endif %}
+    let service = Service::start({% if database == 'sqlite' %}&folder{% endif %});
+    ureq::post(format!("{}{path}", service.address)).send_json(body).unwrap().body_mut().read_json().unwrap()
+}
+{%- endif %}
+{%- if native == 'cpp' %}
+
+#[test]
+fn a_client_learns_what_two_sheets_cover() {
+    let sheets = json!({ "outlines": [[[0, 0], [2, 0], [2, 1], [0, 1]], [[1, 0], [3, 0], [3, 1], [1, 1]]] });
+    assert_eq!(ask("/api/covered", sheets), json!({ "area": 3.0 }));
+}
+{%- endif %}
+{%- if worker == 'python' %}
+
+#[test]
+fn a_client_learns_which_day_somebody_meant() {
+    let question = json!({ "words": "vor drei Tagen", "today": "2026-03-02" });
+    assert_eq!(ask("/api/day", question), json!({ "day": "2026-02-27" }));
+}
+{%- endif %}

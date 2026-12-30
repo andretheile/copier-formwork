@@ -105,12 +105,13 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),
+        ("rust-mixed", "crates/dates/src/lib.rs", "{}/meant", "{}/mean"),
     ],
 )
 def test_the_end_to_end_tests_find_what_the_others_miss(
     name: str, file: str, good: str, bad: str, tmp_path: Path
 ) -> None:
-    if name.startswith("service") and not docker_runs():
+    if name.startswith(("service", "rust-mixed")) and not docker_runs():
         pytest.skip("Docker is not running")
     project = generate(name, tmp_path)
     path = project / file.format(package=name.replace("-", "_"))
@@ -121,7 +122,7 @@ def test_the_end_to_end_tests_find_what_the_others_miss(
     if name.startswith(("library", "service")):
         run(project, "uv", "sync", "--extra", "dev")  # The changed file may be about the package.
     run(project, "just", "test")
-    with pytest.raises(AssertionError, match=r"test_greeting\.py|settle\.spec\.ts"):
+    with pytest.raises(AssertionError, match=r"test_greeting\.py|(settle|dates)\.spec\.ts"):
         run(project, "just", "e2e")
 
 
@@ -136,7 +137,7 @@ def test_the_end_to_end_tests_find_what_the_others_miss(
 def test_the_compiler_keeps_a_rust_module_behind_its_interface(
     crate: str, line: str, complaint: str, tmp_path: Path
 ) -> None:
-    project = generate("rust-sqlite" if crate == "server" else "rust-api", tmp_path)
+    project = generate("rust-sqlite", tmp_path)
     module = project / "crates" / crate / "src" / "lib.rs"
     module.write_text(module.read_text(encoding="utf-8") + f"\n{line}\n", encoding="utf-8")
     with pytest.raises(AssertionError, match=complaint):
@@ -252,17 +253,21 @@ def test_ty_catches_type_errors_in_python_and_native_stubs(
     [
         ("library-github", "parts/names/src/lib.rs", "x != y", "x == y"),
         ("library-gitlab", "parts/area/src/area.cpp", "return c2::Area(", "return -c2::Area("),
+        ("rust-geometry", "crates/area/src/area.cpp", "return c2::Area(", "return -c2::Area("),
     ],
 )
-def test_a_change_in_a_part_reaches_the_python_that_uses_it(
+def test_a_change_in_a_part_reaches_the_code_that_uses_it(
     name: str, file: str, good: str, bad: str, tmp_path: Path
 ) -> None:
     project = generate(name, tmp_path)
+    run(project, "just", "test")
     source = project / file
     text = source.read_text(encoding="utf-8")
     assert good in text
     source.write_text(text.replace(good, bad), encoding="utf-8")
-    with pytest.raises(AssertionError, match=r"test_(names|area)\.py"):
+    with pytest.raises(
+        AssertionError, match=r"test_(names|area)\.py|ground_counts_once\w* \.\.\. FAILED"
+    ):
         run(project, "just", "test")
 
 
@@ -299,6 +304,9 @@ def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path)
         "storage/": "crates/storage" if "crates/" in text else f"{package}/adapters/storage",
         "FastAPI": f"{package}/api.py",
         "frontend": "frontend",
+        "crates/area": "crates/area",
+        "crates/dates": "crates/dates",
+        "workers/dates": "workers/dates",
         "hooks": ".pre-commit-config.yaml",
     }
     for word, path in parts.items():
@@ -320,12 +328,17 @@ def test_the_architecture_can_be_read(name: str, tmp_path: Path, mermaid: Path, 
         for diagram in re.findall(r"```mermaid\n(.*?)```", text, flags=re.DOTALL):
             drawn += 1
             page.evaluate("([id, text]) => mermaid.render(id, text)", [f"d{drawn}", diagram])
-    assert drawn == (4 if VARIANTS[name]["kind"] == "service" else 3)
+    service, worker = VARIANTS[name]["kind"] == "service", "worker" in VARIANTS[name]
+    assert drawn == 3 + service + worker
 
 
 @pytest.mark.parametrize(
     ("name", "part", "recipe"),
-    [("rust-library", "crates/trips", "docs"), ("service-bare", "src/service_bare/trips", "test")],
+    [
+        ("rust-library", "crates/trips", "docs"),
+        ("rust-api", "workers/trips", "docs"),
+        ("service-bare", "src/service_bare/trips", "test"),
+    ],
 )
 def test_a_new_part_needs_its_line_in_the_architecture(
     name: str, part: str, recipe: str, tmp_path: Path

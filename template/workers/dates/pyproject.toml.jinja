@@ -1,0 +1,35 @@
+[project]
+name = "{{ project_name }}-dates"
+version = "0.1.0"
+description = "Which day somebody meant."
+requires-python = ">={{ python_version }}"
+dependencies = [
+    "dateparser>=1.5,<2",
+    "fastapi>=0.170",
+    "uvicorn>=0.58",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.15",
+    "ty>=0.0.40",
+]
+
+[tool.uv]
+# A program and no library: nothing is installed but what it needs.
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# D101 to D103: a class, method or function without `_` in front says what its caller needs to know.
+select = ["E", "F", "I", "UP", "B", "D101", "D102", "D103"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]

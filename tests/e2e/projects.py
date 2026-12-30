@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
+import socket
 import subprocess
+import urllib.error
+import urllib.request
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -110,6 +117,18 @@ VARIANTS: dict[str, dict[str, str]] = {
         "integration_branch": "dev",
         "frontend": "none",
         "database": "none",
+        "native": "cpp",
+        "worker": "python",
+    },
+    "rust-mixed": {
+        "language": "rust",
+        "kind": "service",
+        "git_host": "github",
+        "integration_branch": "main",
+        "frontend": "vite",
+        "database": "postgres",
+        "native": "cpp",
+        "worker": "python",
     },
     "rust-sqlite": {
         "language": "rust",
@@ -132,12 +151,20 @@ VARIANTS: dict[str, dict[str, str]] = {
         "kind": "cli",
         "git_host": "github",
         "integration_branch": "dev",
+        "native": "cpp",
     },
     "rust-library": {
         "language": "rust",
         "kind": "package",
         "git_host": "gitlab",
         "integration_branch": "main",
+    },
+    "rust-geometry": {
+        "language": "rust",
+        "kind": "package",
+        "git_host": "github",
+        "integration_branch": "main",
+        "native": "cpp",
     },
 }
 
@@ -163,6 +190,8 @@ def generate(name: str, tmp_path: Path) -> Path:
     rust, page = answers.get("language") == "rust", answers.get("frontend") == "vite"
     native = {"rust": ["cargo"], "cpp": ["g++"], "both": ["cargo", "g++"]}
     parts = native.get(answers.get("native", "none"), [])
+    # A part in Python gets CMake with its packages. Cargo takes the one of the system.
+    parts += ["cmake"] * (rust and "g++" in parts)
     for program in ["cargo"] * rust + ["npm"] * (rust and page) + parts:
         if shutil.which(program) is None and not os.environ.get("CI"):
             pytest.skip(f"{program} is not installed")
@@ -182,6 +211,44 @@ def docker_runs() -> bool:
         return True
     found = shutil.which("docker") is not None
     return found and subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+
+
+@contextmanager
+def in_docker(project: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[str]:
+    """The service as `just up` starts it, on ports of its own. Gives its address."""
+    if not docker_runs():
+        pytest.skip("Docker is not running")
+    # As the first `just check` does.
+    if (project / "Cargo.toml").exists():
+        run(project, "cargo", "generate-lockfile")
+    if (project / "web").exists():
+        run(project, "npm", "--prefix", "web", "install", "--package-lock-only")
+    for worker in project.glob("workers/*/"):
+        run(worker, "uv", "lock")
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = str(free.getsockname()[1])
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", f"formwork-{port}")
+    for name in ("PORT", "API_PORT"):
+        monkeypatch.setenv(name, port)
+    for name in ("WEB_PORT", "DB_PORT"):
+        monkeypatch.setenv(name, "0")
+    try:
+        run(project, "docker", "compose", "up", "--build", "--wait")
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        run(project, "docker", "compose", "down", "--volumes", "--rmi", "local")
+
+
+def ask(address: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
+    """What a service answers to a request, or to a body that is sent to it."""
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(address, data, {"content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as answer:
+            return answer.status, json.load(answer)
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode()
 
 
 def run_steps(folder: Path, steps: str) -> None:

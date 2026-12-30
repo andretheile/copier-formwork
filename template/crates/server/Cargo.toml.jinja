@@ -10,7 +10,16 @@ name = "{{ project_name }}"
 path = "src/main.rs"
 
 [dependencies]
+{%- if native == 'cpp' %}
+area = { path = "../area" }
+{%- endif %}
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+{%- if worker == 'python' %}
+dates = { path = "../dates" }
+{%- endif %}
+{%- if native == 'cpp' %}
+serde.workspace = true
+{%- endif %}
 serde_json.workspace = true
 settle.workspace = true
 {%- if database != 'none' %}
