@@ -16,7 +16,7 @@ DOMAIN = SRC / "domain"
 HTTP = SRC / "adapters" / "http"
 
 DATABASE_DRIVERS = {"aiosqlite", "asyncpg", "psycopg", "psycopg_pool", "sqlalchemy", "sqlite3"}
-INFRASTRUCTURE = {"fastapi", "starlette", "uvicorn", "httpx", *DATABASE_DRIVERS}
+INFRASTRUCTURE = {"fastapi", "starlette", "uvicorn", "httpx", "httpx2", *DATABASE_DRIVERS}
 # What knows the database. It is one folder, so that a switch to another database stays in it.
 STORAGE = (SRC / "adapters" / "storage",)
 {%- endif %}

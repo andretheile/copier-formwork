@@ -170,14 +170,13 @@
       <div class="row" role="radiogroup" aria-labelledby="title-frontend" aria-describedby="help-frontend" data-if="kind=service">
         <span class="title" id="title-frontend">Page</span>
         <div class="choices">
-          <label><input type="radio" name="frontend" value="vite" checked /><span data-if="language=rust">React page</span><span data-if="language=python">TypeScript page</span></label>
+          <label><input type="radio" name="frontend" value="vite" checked />React page</label>
           <label><input type="radio" name="frontend" value="none" />No page</label>
         </div>
         <div class="help" id="help-frontend">
           <h2>Page</h2>
           <dl>
-            <dt data-if="language=rust">React page</dt>
-            <dt data-if="language=python">TypeScript page</dt>
+            <dt>React page</dt>
             <dd>People use the service in a browser. You get a small page that works, with a test that clicks through it.</dd>
             <dt>No page</dt>
             <dd>Only other programs talk to the service.</dd>

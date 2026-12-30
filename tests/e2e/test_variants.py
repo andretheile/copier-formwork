@@ -6,13 +6,16 @@ import json
 import os
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 import yaml
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 from projects import VARIANTS, docker_runs, generate, run
 
 from copier_formwork.server import generate_project
@@ -39,7 +42,7 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     if not rust:
         # The version that CI and the image take, not the newest one on this computer.
         used = run(project, "uv", "run", "python", "--version")
-        assert f"Python {answers.get('python_version', '3.12')}." in used
+        assert f"Python {answers.get('python_version', '3.14')}." in used
     if rust and answers["kind"] == "service":
         if answers["database"] == "postgres":
             (project / ".env").write_text(password, encoding="utf-8")
@@ -52,14 +55,27 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
             assert yaml.safe_load(path.read_text(encoding="utf-8")), path
 
 
-@pytest.mark.parametrize("name", ["service-full", "service-web"])
-def test_a_generated_frontend_builds(name: str, tmp_path: Path) -> None:
-    if shutil.which("npm") is None and not os.environ.get("CI"):
-        pytest.skip("npm is not installed")
-    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
-    run(project / "frontend", "npm", "install", "--no-audit", "--no-fund")
-    run(project / "frontend", "npm", "run", "build")
-    assert (project / "frontend" / "dist" / "index.html").is_file()
+def test_one_command_starts_a_python_service_with_its_page(
+    tmp_path: Path, page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = generate("service-sqlite", tmp_path)
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = str(free.getsockname()[1])
+    monkeypatch.setenv("UVICORN_PORT", port)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    with subprocess.Popen(["just", "run"], cwd=project, start_new_session=True) as program:
+        try:
+            deadline = time.monotonic() + 60
+            while subprocess.run(["curl", "-sf", f"http://127.0.0.1:{port}/api/ready"]).returncode:
+                assert program.poll() is None and time.monotonic() < deadline
+                time.sleep(0.2)
+            page.goto(f"http://127.0.0.1:{port}")
+            page.get_by_label("Name").fill("Ada")
+            page.get_by_role("button", name="Greet").click()
+            expect(page.get_by_role("listitem")).to_have_text("Ada")
+        finally:
+            os.killpg(program.pid, signal.SIGINT)
 
 
 @pytest.mark.parametrize("name", VARIANTS)
@@ -92,16 +108,11 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
             '[tool.hatch.build.targets.wheel]\nexclude = ["hello.py"]',
         ),
         ("agent-github", "src/{package}/__main__.py", "    print(run(query))", "    run(query)"),
-        ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
-        (
-            "service-full",
-            "frontend/nginx.conf",
-            "try_files $uri =404;",
-            "try_files $uri /index.html;",
-        ),
+        ("service-full", "Dockerfile", "ENV WEB_DIR=/web", "ENV WEB=/web"),
+        ("service-full", "src/{package}/adapters/http/page.py", '"no-cache"', '"max-age=600"'),
         ("service-full", "frontend/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
-        ("service-sqlite", "frontend/src/main.ts", ".then(show, ", ".then(() => {}, "),
+        ("service-sqlite", "frontend/src/App.tsx", "now ?? before", "now"),
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),

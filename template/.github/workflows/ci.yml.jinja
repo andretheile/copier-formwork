@@ -68,7 +68,7 @@ jobs:
       # The lock file is committed, and fits what the project asks for.
       - run: uv sync --locked --extra dev
 {%- if frontend == 'vite' %}
-      - run: uv run playwright install --with-deps chromium
+      - run: npm --prefix frontend ci && uv run playwright install --with-deps chromium
         if: matrix.recipe == 'e2e'
 {%- endif %}
       - run: uvx --from rust-just just {% raw %}${{ matrix.recipe }}{% endraw %}

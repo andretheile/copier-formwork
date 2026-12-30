@@ -92,7 +92,7 @@ flowchart TB
 {%- endif %}
 {%- elif kind == 'service' %}
 | `src/{{ package_name }}/domain/` | The rules of the product | How each rule is worked out. It knows nothing of HTTP or data |
-| `src/{{ package_name }}/adapters/http/` | The API | HTTP: addresses, status codes, field names |
+| `src/{{ package_name }}/adapters/http/` | The API{% if frontend == 'vite' %}, and the files of the page{% endif %} | HTTP: addresses, status codes, {% if frontend == 'vite' %}headers, {% endif %}field names |
 {%- if database != 'none' %}
 | `src/{{ package_name }}/adapters/storage/` | What is stored: the guest book | The database: which one it is, its driver, its SQL, its tables and how they change{% if database == 'sqlite' %}, and the threads that wait for it{% else %}, its connections, and what happens when it hangs{% endif %} |
 {%- endif %}

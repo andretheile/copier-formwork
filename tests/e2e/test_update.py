@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 from copier import run_copy, run_update
-from projects import VARIANTS, docker_runs, run
+from projects import VARIANTS, docker_runs, run, run_steps
 
 from copier_formwork import server
 from copier_formwork.paths import REPOSITORY, template_commit, template_root
@@ -215,7 +215,8 @@ def test_an_update_that_takes_a_file_away_says_where_your_own_words_are(
     monkeypatch.setattr(server, "template_commit", lambda: before)
     answers = {**ANSWERS, "kind": "service", "database": "postgres"}
     project = server.generate_project(tmp_path / "demo", answers)
-    page = project / folder.replace("{{ package_name }}", "demo") / file
+    place = folder.replace("{{ package_name }}", "demo")
+    page = project / place / file
     page.parent.mkdir(exist_ok=True)
     page.write_text("# As it came\n\n# A worker sends the mail.\n", encoding="utf-8")
     _git(project, "init", "-q")
@@ -227,7 +228,8 @@ def test_an_update_that_takes_a_file_away_says_where_your_own_words_are(
     done = subprocess.run(update, cwd=project, check=True, capture_output=True, text=True)
 
     assert not page.exists()
-    told = next(line.strip() for line in done.stderr.splitlines() if command in line)
+    lines = [line.strip() for line in done.stderr.splitlines()]
+    told = next(line for line in lines if line.startswith(command) and place in line)
     shown = _git(project, *told.split()[1:])
     assert "A worker sends the mail." in (page.read_text("utf-8") if page.exists() else shown)
 
@@ -261,6 +263,55 @@ def test_a_service_from_before_says_goodbye_to_the_tools_of_an_agent(
     _git(project, *told.split()[1:])
     run(project, "just", "lint")
     run(project, "just", "test")
+
+
+CLUB = """from playwright.sync_api import Page, expect
+
+
+def test_the_club_is_named(page: Page, address: str) -> None:
+    page.goto(address)
+    expect(page.get_by_role("heading", name="Our club")).to_be_visible()
+"""
+
+
+def test_a_page_from_before_react_goes_on_as_the_update_says(tmp_path: Path) -> None:
+    """From the real version 0.8.0, whose page was one file and had an image of its own."""
+    if not docker_runs():
+        pytest.skip("Docker is not running")
+    template = tmp_path / "template"
+    template.mkdir()
+    _git(template, "init", "-q")
+    old = tmp_path / "old.tar"
+    # Without this version here: `git fetch --tags`.
+    _git(template_root(), "archive", f"--output={old}", "v0.8.0", "copier.yml", "template")
+    run(template, "tar", "xf", str(old))
+    before = _commit_all(template)
+    project = tmp_path / "demo"
+    answers = {"project_name": "demo", "git_host": "github"}
+    run_copy(str(template), project, answers, vcs_ref=before, defaults=True, quiet=True)
+    page = project / "frontend" / "src" / "main.ts"
+    text = page.read_text(encoding="utf-8")
+    page.write_text(text.replace("<h1>demo</h1>", "<h1>Our club</h1>"), encoding="utf-8")
+    own = project / "tests" / "e2e" / "test_club.py"
+    own.write_text(CLUB, encoding="utf-8")
+    _git(project, "init", "-q")
+    _commit_all(project)
+    shutil.rmtree(template / "template")
+    shutil.copytree(template_root() / "template", template / "template")
+    shutil.copy2(template_root() / "copier.yml", template)
+    _commit_all(template)
+
+    update = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(update, cwd=project, check=True, capture_output=True, text=True)
+
+    assert "Our club" in page.read_text(encoding="utf-8")
+    keep = [line.strip() for line in done.stderr.splitlines() if " frontend/" in line]
+    commands = [line for line in keep if line.startswith(("git checkout", "rm "))]
+    assert len(commands) == 2, done.stderr
+    run_steps(project, "\n".join(commands))
+    run(project, "uv", "sync", "--extra", "dev")
+    run(project, "uv", "run", "playwright", "install", "chromium")
+    run(project, "just", "check")
 
 
 def test_an_update_says_only_what_concerns_the_project(template: Path, tmp_path: Path) -> None:

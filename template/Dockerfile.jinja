@@ -2,7 +2,7 @@
 # One image for all of it: {% if native == 'cpp' %}the program{% if frontend == 'vite' %}, its page{% endif %} and what C++ needs{% else %}a static program{% if frontend == 'vite' %} and its page{% endif %}{% endif %}, and nothing else.
 {%- if frontend == 'vite' %}
 
-FROM node:24-alpine AS page
+FROM node:26-alpine AS page
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install --yes --no-install-recommends cmake g++ ma
 {%- else -%}
 # Alpine, because its C library is linked into the program. rust-toolchain.toml has the same version of Rust, but stays
 # out of this stage: rustup would fetch the tools for development too.
-FROM rust:1.101.0-alpine3.23 AS program
+FROM rust:1.101.0-alpine3.25 AS program
 {%- endif %}
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
@@ -44,9 +44,17 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=1s CMD ["/{{ project_name }}", "healthy"]
 ENTRYPOINT ["/{{ project_name }}"]
 {%- else -%}
-# What builds it stays out of the image that runs.
+# {% if frontend == 'vite' %}One image for the API and its page. {% endif %}What builds it stays out of the image that runs.
+{%- if frontend == 'vite' %}
+FROM node:26-alpine AS page
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+{% endif %}
 FROM python:{{ python_version }}-slim-trixie AS build
-COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 {%- if native != 'none' %}
 RUN apt-get update && apt-get install --yes --no-install-recommends g++ && rm -rf /var/lib/apt/lists
 {%- endif %}
@@ -70,6 +78,10 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:{{ python_version }}-slim-trixie
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
+{%- if frontend == 'vite' %}
+COPY --from=page /frontend/dist/ /web/
+ENV WEB_DIR=/web
+{%- endif %}
 {%- if database == 'sqlite' %}
 # A volume that is mounted here takes over whose folder it is.
 RUN mkdir /data && chown 65532:65532 /data

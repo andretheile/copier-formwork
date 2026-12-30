@@ -113,7 +113,7 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert (dest / "frontend" / "src" / "api.ts").is_file()
     compose = (dest / "docker-compose.yml").read_text(encoding="utf-8")
     assert "postgres:" in compose
-    assert "web:" in compose
+    assert set(yaml.safe_load(compose)["services"]) == {"api", "db"}
     api_ts = (dest / "frontend" / "src" / "api.ts").read_text(encoding="utf-8")
     assert "/guests" in api_ts
     assert (dest / ".gitlab-ci.yml").is_file()

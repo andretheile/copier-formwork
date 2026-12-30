@@ -1,5 +1,6 @@
-"""The API. It translates between HTTP and the rules, and has no rule of its own."""
+"""The API{% if frontend == 'vite' %} and the page{% endif %}. It translates between HTTP and the rules, and has no rule of its own."""
 
-from {{ package_name }}.adapters.http.router import router
+{% if frontend == 'vite' %}from {{ package_name }}.adapters.http.page import page_from
+{% endif %}from {{ package_name }}.adapters.http.router import router
 
-__all__ = ["router"]
+__all__ = [{% if frontend == 'vite' %}"page_from", {% endif %}"router"]

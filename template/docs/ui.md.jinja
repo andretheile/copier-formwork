@@ -40,5 +40,5 @@ For everybody who changes what people see. Read it before, and look at the page 
 
 - Use the component that is there, and change every page that has it in the same way.
 - Before a large redesign, draw about three options that differ in structure, and let the human choose one.
-- Look at a picture of the page in both widths before you show it. While it runs, {% if language == 'rust' %}`cd e2e && npx playwright screenshot{% else %}`uv run playwright screenshot{% endif %} --viewport-size 375,667 http://127.0.0.1:{% if language == 'rust' %}8000{% else %}8080{% endif %} /tmp/phone.png` takes one. Then take away more.
+- Look at a picture of the page in both widths before you show it. While it runs, {% if language == 'rust' %}`cd e2e && npx playwright screenshot{% else %}`uv run playwright screenshot{% endif %} --viewport-size 375,667 http://127.0.0.1:8000 /tmp/phone.png` takes one. Then take away more.
 - What leaves the page leaves the code too: its styles, its fields in the API, its tests.

@@ -6,10 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from {{ package_name }}.adapters.http import router
+from {{ package_name }}.adapters.http import {% if frontend == 'vite' %}page_from, {% endif %}router
 {%- if database != 'none' %}
 from {{ package_name }}.adapters.storage import Storage
-from {{ package_name }}.settings import cors_origins, database_url
+from {{ package_name }}.settings import cors_origins, database_url{% if frontend == 'vite' %}, web_dir{% endif %}
 
 
 @asynccontextmanager
@@ -19,11 +19,30 @@ async def _open(app: FastAPI) -> AsyncGenerator[None]:
         yield
 
 
+{% if frontend == 'vite' -%}
+app = FastAPI(
+    title="{{ project_name }}",
+    lifespan=_open,
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url=None,
+)
+{%- else -%}
 app = FastAPI(title="{{ project_name }}", lifespan=_open)
+{%- endif %}
 {%- else %}
-from {{ package_name }}.settings import cors_origins
+from {{ package_name }}.settings import cors_origins{% if frontend == 'vite' %}, web_dir{% endif %}
 
+{% if frontend == 'vite' -%}
+app = FastAPI(
+    title="{{ project_name }}",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url=None,
+)
+{%- else -%}
 app = FastAPI(title="{{ project_name }}")
+{%- endif %}
 {%- endif %}
 
 app.add_middleware(
@@ -34,4 +53,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+{% if frontend == 'vite' -%}
+app.include_router(router, prefix="/api")
+if folder := web_dir():
+    app.include_router(page_from(folder))
+{%- else -%}
 app.include_router(router)
+{%- endif %}
