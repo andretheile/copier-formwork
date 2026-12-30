@@ -81,8 +81,12 @@ VARIANTS: dict[str, dict[str, str]] = {
 
 
 def _run(project: Path, *command: str) -> str:
-    """Run a command in the project as its developer would, not inside this repository's venv."""
-    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    """Run a command in the project as its developer would, without this repository's Python.
+
+    `uv run` names its venv in VIRTUAL_ENV, and CI pins its version in UV_PYTHON.
+    """
+    ours = {"VIRTUAL_ENV", "UV_PYTHON"}
+    env = {key: value for key, value in os.environ.items() if key not in ours}
     done = subprocess.run(
         command, cwd=project, env=env, check=False, capture_output=True, text=True, timeout=600
     )
