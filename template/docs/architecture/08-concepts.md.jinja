@@ -22,6 +22,10 @@ Nobody signs in. Whoever knows the name of a group sees what it paid and can add
 {%- endif %}
 
 A change to the tables is a new file in `{{ storage }}/migrations/`, with the next number. When the program starts, it runs the ones that this database has not seen. One that has run stays as it is: {% if language == 'rust' %}with a changed one the program does not start{% else %}a change in it would never reach this database{% endif %}.
+{%- if database == 'postgres' %}
+
+A query may take five seconds, or it ends with an error: whoever asked is gone by then, and others need the table. `PATIENCE` in `{{ storage }}` is that limit. A change to the tables has none.
+{%- endif %}
 
 ## Which database
 

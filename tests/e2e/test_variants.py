@@ -383,6 +383,16 @@ def test_a_new_worker_is_found_by_the_recipes(tmp_path: Path) -> None:
     answers = run(project, "just", "with-workers", "curl", "--fail-with-body", *addresses)
     assert answers.count('{"status":"ok"}') == 2
 
+    # One that does not start says why, and which one it is. Nothing after that hides it.
+    main = (worker / "main.py").read_text(encoding="utf-8")
+    (worker / "main.py").write_text("import trains\n", encoding="utf-8")
+    with pytest.raises(AssertionError) as told:
+        run(project, "just", "with-workers", "true")
+    assert "No module named 'trains'" in str(told.value)
+    assert "workers/club-trips/ does not start" in str(told.value)
+    assert "kill: " not in str(told.value)
+    (worker / "main.py").write_text(main, encoding="utf-8")
+
     (worker / "trips.py").write_text("import os\n", encoding="utf-8")
     with pytest.raises(AssertionError, match="`os` imported but unused"):
         run(project, "just", "lint")
@@ -425,6 +435,26 @@ def test_a_route_takes_a_large_request_once_it_says_so_as_the_guide_does(tmp_pat
     text = text.replace("extract::State;", "extract::{DefaultBodyLimit, State};")
     api.write_text(text, encoding="utf-8")
     assert json.loads(answer()) == [{"from": "Ben", "to": "Ada", "cents": 2_500_000}]
+
+
+@pytest.mark.parametrize(
+    ("name", "library", "home"),
+    [
+        ("rust-api", 'axum = { version = "0.8", default-features = false }', "server"),
+        # Under another name too.
+        ("rust-api", 'ask = { package = "reqwest", version = "0.13" }', "dates"),
+        ("rust-sqlite", 'sqlx = { version = "0.9", default-features = false }', "storage"),
+    ],
+)
+def test_a_rule_cannot_reach_for_http_or_the_database(
+    name: str, library: str, home: str, tmp_path: Path
+) -> None:
+    project = generate(name, tmp_path)
+    rules = project / "crates" / "settle" / "Cargo.toml"
+    text = rules.read_text(encoding="utf-8")
+    rules.write_text(text.replace("[dependencies]", f"[dependencies]\n{library}"), encoding="utf-8")
+    with pytest.raises(AssertionError, match=f"crates/settle uses .*only crates/{home} may"):
+        run(project, "just", "test")
 
 
 @pytest.mark.parametrize(

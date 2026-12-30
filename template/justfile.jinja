@@ -34,7 +34,7 @@ lint:
     uvx clang-format@{{ clang_format }} --dry-run -Werror crates/*/src/*.cpp crates/*/src/*.h
 {%- endif %}
 {%- if worker == 'python' %}
-    for worker in workers/*/; do (cd $worker && uv run ruff format --check . && uv run ruff check . && uv run ty check .) || exit 1; done
+    for worker in workers/*/; do (cd "$worker" && uv run ruff format --check . && uv run ruff check . && uv run ty check .) || exit 1; done
 {%- endif %}
 {%- if worker == 'python' %}
 
@@ -67,7 +67,7 @@ e2e:
 test:
     {% if database == 'postgres' %}just with-postgres {% endif %}{% if worker == 'python' and frontend != 'vite' %}just with-workers {% endif %}cargo test --workspace
 {%- if worker == 'python' %}
-    for worker in workers/*/; do (cd $worker && uv run pytest -q) || exit 1; done
+    for worker in workers/*/; do (cd "$worker" && uv run pytest -q) || exit 1; done
 
 # Runs a command with each worker beside it, and says where it is: `workers/dates` in DATES_URL. The image that
 # `just e2e-image` tests has its own.
@@ -76,12 +76,15 @@ with-workers +command:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -z "${E2E_BASE_URL:-}" ]; then
-        trap 'kill $(jobs -p)' EXIT
+        trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
         for worker in workers/*/; do
-            port=$(uv run --quiet --directory $worker python -c 'import socket; free = socket.create_server(("127.0.0.1", 0)); print(free.getsockname()[1])')
-            uv run --directory $worker uvicorn main:app --port $port --log-level warning &
-            until (: > "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do kill -0 $!; sleep 0.1; done
-            export "$(basename $worker | tr a-z- A-Z_)_URL=http://127.0.0.1:$port"
+            port=$(uv run --quiet --directory "$worker" python -c 'import socket; free = socket.create_server(("127.0.0.1", 0)); print(free.getsockname()[1])')
+            uv run --directory "$worker" uvicorn main:app --port "$port" --log-level warning &
+            until (: > "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do
+                kill -0 $! 2> /dev/null || { echo "$worker does not start" >&2; exit 1; }
+                sleep 0.1
+            done
+            export "$(basename "$worker" | tr a-z- A-Z_)_URL=http://127.0.0.1:$port"
         done
     fi
     {% raw %}{{ command }}{% endraw %}
@@ -110,7 +113,7 @@ fmt:
     uvx clang-format@{{ clang_format }} -i crates/*/src/*.cpp crates/*/src/*.h
 {%- endif %}
 {%- if worker == 'python' %}
-    for worker in workers/*/; do (cd $worker && uv run ruff format . && uv run ruff check --fix .) || exit 1; done
+    for worker in workers/*/; do (cd "$worker" && uv run ruff format . && uv run ruff check --fix .) || exit 1; done
 {%- endif %}
 
 # Known holes in what the project uses, secrets in its files, mistakes in its Dockerfiles. trivy.yaml says how strict.

@@ -46,7 +46,7 @@ One project can mix languages, and each part hides behind a small interface:
 - **One command that says whether it is good.** `just check` runs format, lint and all tests. CI on GitHub or GitLab runs the same, side by side.
 - **End-to-end tests first.** They use the finished product as a person does: in a browser, over HTTP or in a terminal. Only they show that it works for that person.
 - **Deep modules with small interfaces.** `AGENTS.md` has the rules. What a module hides stays hidden: in Rust the compiler sees to that, in Python a test. The idea comes from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
-- **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there.
+- **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there: `docs/architecture/05-building-blocks.md has no line for crates/trips/`.
 - **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code.
 - **A look at known holes.** [Trivy](https://trivy.dev) checks packages, files and images in CI, and on your computer with `just scan`.
 - **A licence.** Each project starts under the Apache License 2.0. Put your own in place of `LICENSE` and `NOTICE` if it is not meant to be open.
@@ -67,7 +67,13 @@ Your own changes stay. Where both sides changed the same lines, you get a confli
 - To add a part in C++: `uvx copier update --data native=cpp`. In a Python project also `rust` or `both`.
 - To add a worker in Python to a Rust service: `uvx copier update --data worker=python`.
 - To change the database of a service: `uvx copier update --data database=postgres` (or `sqlite`). Only one module knows which one it is. What is already stored does not move by itself.
-- A project made with the wizard before 2026-12-30 names a temporary folder there. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
+
+<details>
+<summary>If the wizard made your project before 2026-12-30</summary>
+
+`.copier-answers.yml` names a temporary folder then. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
+
+</details>
 
 ## For coding agents
 
@@ -97,6 +103,8 @@ You were given this address to start a project. This page is enough for that.
 | `native` | `cpp`: a part for a C++ library. Only in Python: `rust`, a part for fast code, and `both`. `none` | `none` |
 | `worker` | Only for a service in Rust. `python`: a second program, for work that only a Python library can do. `none` | `none` |
 | `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` for an agent, `off` otherwise |
+
+So always name the language: it is `python` without an answer only because an update gives that answer to projects from before the question, and all of those are in Python.
 
 [copier.yml](copier.yml) also asks for `description`, `author_name` (`TODO` until you give one), and in Python `package_name` and `python_version`.
 

@@ -10,7 +10,7 @@ use settle::Expense;
 {%- if database == 'sqlite' %}
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
 {%- else %}
-use sqlx::postgres::{PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
 {%- endif %}
 use sqlx::types::Json;
 
@@ -33,7 +33,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// How long a call waits for a database that does not answer.
+/// How long a call waits for a database that does not answer{% if database == 'postgres' %}, and how long a query may take{% endif %}.
 const PATIENCE: Duration = Duration::from_secs(5);
 
 impl Storage {
@@ -47,9 +47,18 @@ impl Storage {
 {%- else %}
     /// Opens the database at `url`, such as `postgres://user:password@host/name`, and brings its tables up to date.
     pub async fn open(url: &str) -> Result<Self, Error> {
-        let pool = PgPoolOptions::new().acquire_timeout(PATIENCE).connect(url).await.map_err(Error)?;
+        let options = PgPoolOptions::new().acquire_timeout(PATIENCE);
+        let pool = options.after_connect(|connection, _| Box::pin(limit(connection, PATIENCE))).connect(url).await.map_err(Error)?;
 {%- endif %}
+{%- if database == 'sqlite' %}
         sqlx::migrate!().run(&pool).await.map_err(|error| Error(error.into()))?;
+{%- else %}
+        // A change to the tables may take longer than a person waits. Nobody else gets this connection.
+        let mut connection = pool.acquire().await.map_err(Error)?;
+        limit(&mut connection, Duration::ZERO).await.map_err(Error)?;
+        sqlx::migrate!().run(&mut *connection).await.map_err(|error| Error(error.into()))?;
+        connection.close().await.map_err(Error)?;
+{%- endif %}
         Ok(Self(pool))
     }
 
@@ -75,7 +84,14 @@ impl Storage {
         sqlx::query(query).fetch_optional(&self.0).await.is_ok()
     }
 }
-
+{% if database == 'postgres' %}
+/// Lets Postgres end a query that takes longer, or no query with a time of zero.
+async fn limit(connection: &mut PgConnection, time: Duration) -> Result<(), sqlx::Error> {
+    let query = "SELECT set_config('statement_timeout', $1, false)";
+    sqlx::query(query).bind(time.as_millis().to_string()).execute(connection).await?;
+    Ok(())
+}
+{% endif %}
 #[derive(sqlx::FromRow)]
 struct Row {
     payer: String,

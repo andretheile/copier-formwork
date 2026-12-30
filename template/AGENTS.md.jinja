@@ -70,7 +70,7 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 - Do not allow a lint, or make something `pub`, only to get past the compiler. It says that something crosses a border.
 - Keep each rule, format and limit in one module. Extend a module before you add one. A new crate needs a small interface of its own, or a dependency that no other crate may have.
 {%- if kind != 'package' %}
-- The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% if database != 'none' %} or the database{% endif %}{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.
+- The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% if database != 'none' %} or the database{% endif %}{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.{% if kind == 'service' %} `crates/server/tests/borders.rs` says which library belongs to which crate, and `just check` holds that.{% endif %}
 {%- endif %}
 
 {% else -%}
@@ -118,7 +118,7 @@ Python only where the work sits in a Python library, as `workers/dates` does wit
 - The page asks the server, never the worker. `web/src/Day.tsx` shows what a person sees meanwhile: that it takes a moment, the answer, or that it does not work now.
 {%- endif %}
 - For work that takes longer than somebody waits, the server stores the job, answers at once, and calls the worker from a task. A queue of its own is worth it once one machine is not enough.
-- A new worker is a folder in `workers/` with a `main.py`, and a crate for it. It needs its address in `crates/server/src/settings.rs`, a service in `docker-compose.yml`, {% if git_host == 'github' %}the crate's name in `deny.toml`, which says who may use `reqwest`, {% endif %}and a line for each of the two in [chapter 5](docs/architecture/05-building-blocks.md). The recipes and CI find the folder by themselves. They start it and say where it is: `workers/dates` in `DATES_URL`.
+- A new worker is a folder in `workers/` with a `main.py`, and a crate for it. It needs its address in `crates/server/src/settings.rs`, a service in `docker-compose.yml`, the crate's name in `crates/server/tests/borders.rs`, which says who may use `reqwest`, and a line for each of the two in [chapter 5](docs/architecture/05-building-blocks.md). The recipes and CI find the folder by themselves. They start it and say where it is: `workers/dates` in `DATES_URL`.
 
 {% endif -%}
 Remove {% if native == 'cpp' and worker == 'python' %}both examples{% else %}the example{% endif %} once your own first part stands. {% if native == 'cpp' %}`git grep -ilw -e area -e outlines`{% if worker == 'python' %} and {% endif %}{% endif %}{% if worker == 'python' %}`git grep -ilw -e dates -e day`{% endif %} name{% if native == 'none' or worker == 'none' %}s{% endif %} the files that speak of {% if native == 'cpp' and worker == 'python' %}them{% else %}it{% endif %}, also in `docs/` and here: `just check` does not find what is left in a text.{% if worker == 'python' %} If you rename the folder of a worker, delete the `.venv` in it.{% endif %}
