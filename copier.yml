@@ -34,6 +34,14 @@ _message_after_update: |
 
   In Python, `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
 
+  {% if language == 'python' and kind == 'service' %}
+  Since version 0.6.0 only an agent comes with `registry.py` and `tools/`. A service from before still has them, and `just check` fails until you decide. If you do not use them:
+
+    git rm -r src/{{ package_name }}/registry.py src/{{ package_name }}/tools tests/test_registry.py tests/test_tool_echo.py
+
+  If you do, add `"tools"` to `GROUPS` in `tests/test_microarchitecture.py`, and a line for them to chapter 5 of `docs/architecture/`.
+  {% endif %}
+
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
     git show HEAD:docs/architecture/runtime.md

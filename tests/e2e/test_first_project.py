@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 from projects import run_steps
 
 from copier_formwork.paths import template_root
@@ -102,6 +102,25 @@ def test_nothing_is_cut_off_and_nothing_moves(
     assert page.evaluate("document.documentElement.scrollWidth") == width
     if width == 1440:
         expect(create).to_be_in_viewport(ratio=1)
+
+
+def test_a_finger_finds_each_answer(browser: Browser, wizard: str) -> None:
+    with browser.new_context(
+        viewport={"width": 375, "height": 667}, has_touch=True, is_mobile=True
+    ) as phone:
+        page = phone.new_page()
+        page.goto(wizard)
+        for answer in page.locator(".choices label:visible").all():
+            box = answer.bounding_box()
+            assert box and box["height"] >= 43.9
+            # The words stand in the middle of it.
+            words = answer.evaluate("""(answer) => {
+                const range = document.createRange();
+                range.selectNodeContents(answer);
+                const { top, height } = [...range.getClientRects()].at(-1);
+                return top + height / 2;
+            }""")
+            assert abs(words - (box["y"] + box["height"] / 2)) < 1.5
 
 
 def test_the_downloaded_answers_make_the_same_project(
