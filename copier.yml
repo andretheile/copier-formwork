@@ -18,14 +18,16 @@ _message_after_copy: |
   {% if language == 'rust' %}
 
   The first `just check` writes the lock files. Commit them: CI and the image build from them.
-  {% elif native in ['rust', 'both'] %}
+  {% else %}
 
-  The first `just check` writes `parts/names/Cargo.lock`. Commit it: the image builds from it.
+  `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
   {% endif %}
 
   Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
+
+  In Python, CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
 
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
@@ -135,6 +137,13 @@ python_version:
   default: "3.12"
   choices: ["3.12", "3.13"]
   when: "{{ language == 'python' }}"
+
+trivy:
+  # Never asked: the one place for what the justfile and GitLab's jobs both name. By its hash, because in 2026 somebody
+  # replaced published versions of Trivy. The list of known holes is new with each run, so an older Trivy still does.
+  type: str
+  default: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  when: false
 
 author_name:
   type: str

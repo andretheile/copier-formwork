@@ -1,5 +1,5 @@
 {%- if language == 'rust' -%}
-# The one gate. CI runs it too.
+# The one gate. CI runs the same recipes, side by side.
 check: lint docs e2e test
 
 lint:
@@ -30,6 +30,11 @@ test:
 
 fmt:
     cargo fmt --all
+
+# Known holes in what the project uses, secrets in its files, mistakes in its Dockerfiles. trivy.yaml says how strict.
+# Needs Docker.
+scan:
+    docker run --rm --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src {{ trivy }} fs .
 {%- if kind == 'service' %}
 
 # The end-to-end tests once more, on the image as it goes to a server. Needs Docker.
@@ -72,9 +77,8 @@ run:
 {%- else -%}
 set dotenv-load := false
 
-# The one gate. CI runs it too.
-check: lint
-    uv run pytest
+# The one gate. CI runs the same recipes, side by side.
+check: lint test e2e
 
 lint:
     uv run ruff format --check src tests
@@ -103,6 +107,30 @@ e2e:
 # The other tests, for a quick answer while you work.
 test:
     uv run pytest -q --ignore tests/e2e
+
+# Known holes in what the project uses, secrets in its files, mistakes in its Dockerfiles. trivy.yaml says how strict.
+# Needs Docker.
+scan:
+    docker run --rm --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src {{ trivy }} fs .
+{%- if kind == 'service' %}
+
+# The same for the image{% if frontend == 'vite' %}s{% endif %} that go{% if frontend != 'vite' %}es{% endif %} to a server, with all that is installed in {% if frontend == 'vite' %}them{% else %}it{% endif %}.
+scan-image:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A name of its own, so that it does not touch what `just up` built.
+    export COMPOSE_PROJECT_NAME={{ project_name }}-scan
+    trap 'docker compose down --rmi local' EXIT
+    docker compose build
+    images=$(docker compose config --images | grep "^$COMPOSE_PROJECT_NAME-")
+    # Through a pipe: whoever holds Docker's socket holds the computer, and a scanner does not need that.
+    failed=0
+    for image in $images; do
+        look="cat > /tmp/$image.tar && trivy image --input /tmp/$image.tar"
+        docker save "$image" | docker run --rm --interactive --volume trivy:/root/.cache/trivy --volume "$PWD:/src:ro" --workdir /src --entrypoint sh {{ trivy }} -c "$look" || failed=1
+    done
+    exit $failed
+{%- endif %}
 {%- if evals != 'off' %}
 
 # Exit code 5 is pytest's "no tests collected": no evals yet is not a failure.

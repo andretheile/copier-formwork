@@ -28,11 +28,13 @@ USER 65532:65532
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=1s CMD ["/{{ project_name }}", "healthy"]
 ENTRYPOINT ["/{{ project_name }}"]
-{%- elif native != 'none' -%}
-# What builds the parts in other languages stays out of the image that runs.
+{%- else -%}
+# What builds it stays out of the image that runs.
 FROM python:{{ python_version }}-slim-trixie AS build
 COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /usr/local/bin/uv
+{%- if native != 'none' %}
 RUN apt-get update && apt-get install --yes --no-install-recommends g++ && rm -rf /var/lib/apt/lists
+{%- endif %}
 {%- if native in ['rust', 'both'] %}
 COPY --from=rust:1.101.0-slim-trixie /usr/local/rustup /usr/local/rustup
 COPY --from=rust:1.101.0-slim-trixie /usr/local/cargo /usr/local/cargo
@@ -41,30 +43,19 @@ ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/ca
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
-# The parts first: a change in src/ does not build them again.
-COPY pyproject.toml README.md ./
+# What others wrote first{% if native != 'none' %}, and the parts{% endif %}: a change in src/ does not install {% if native != 'none' %}or build {% endif %}it again.
+COPY pyproject.toml uv.lock README.md ./
+{%- if native != 'none' %}
 COPY parts ./parts
-RUN uv sync --no-dev --no-editable --no-install-project
+{%- endif %}
+RUN uv sync --frozen --no-dev --no-editable --no-install-project
 COPY src ./src
-RUN uv sync --no-dev --no-editable
+RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:{{ python_version }}-slim-trixie
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
+USER 65532:65532
 EXPOSE 8000
 CMD [".venv/bin/uvicorn", "{{ package_name }}.api:app", "--host", "0.0.0.0", "--port", "8000"]
-{%- else -%}
-FROM python:{{ python_version }}-slim
-
-COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /usr/local/bin/uv
-
-WORKDIR /app
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
-
-COPY pyproject.toml README.md ./
-COPY src ./src
-RUN uv sync --no-dev
-
-EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "{{ package_name }}.api:app", "--host", "0.0.0.0", "--port", "8000"]
 {%- endif %}

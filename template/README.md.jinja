@@ -27,9 +27,10 @@ uv sync --extra dev
 {% if frontend == 'vite' %}uv run playwright install chromium
 {% endif %}just check
 ```
-{%- if native != 'none' %}
 
-`uv` builds what is in `parts/`. For that you need {% if native in ['rust', 'both'] %}[Rust](https://rustup.rs) and {% endif %}a C++ compiler: `g++` on Linux{% if native in ['cpp', 'both'] %}, with `python3-dev` where Python is the system's own{% endif %}, Xcode's command line tools on macOS, Visual Studio's Build Tools on Windows.{% if native in ['rust', 'both'] %} Commit `parts/names/Cargo.lock`, which the first build writes.{% endif %}
+`uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.{%- if native != 'none' %}
+
+`uv` builds what is in `parts/`. For that you need {% if native in ['rust', 'both'] %}[Rust](https://rustup.rs) and {% endif %}a C++ compiler: `g++` on Linux{% if native in ['cpp', 'both'] %}, with `python3-dev` where Python is the system's own{% endif %}, Xcode's command line tools on macOS, Visual Studio's Build Tools on Windows.
 {%- endif %}
 {% if kind == 'service' %}
 `just check` starts the whole stack for its end-to-end tests, so Docker must run.

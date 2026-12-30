@@ -34,9 +34,9 @@ flowchart LR
 {%- if language == 'rust' %}
 | `app` | `Dockerfile`: the program{% if frontend == 'vite' %}, the built page{% endif %} and nothing else. It runs without root, on a file system that it cannot change | Nothing |
 {%- else %}
-| `api` | `Dockerfile` | Nothing |
+| `api` | `Dockerfile`: what is installed, without the tools that built it. It runs without root | Nothing |
 {%- if frontend == 'vite' %}
-| `web` | `frontend/Dockerfile` | Nothing |
+| `web` | `frontend/Dockerfile`: nginx and the built page. It runs without root | Nothing |
 {%- endif %}
 {%- if database == 'postgres' %}
 | `db` | The official Postgres image | The volume `pgdata`. Its port is open to this machine only |

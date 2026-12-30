@@ -48,7 +48,8 @@ Projects made with a wizard from before 2026-12-30 name a temporary folder there
 - Python with parts in other languages: a Rust part (PyO3), a C++ part (nanobind and the library Clipper2), or both, in `parts/`. `uv` builds them, and again after each change; the image that runs has no compiler. A project gets one later with `copier update --data native=rust` (or `cpp`, `both`)
 - Python: architecture tests. In a service, `domain/` imports nothing else of the project
 - Python: registry tests for services/agents (every tool has `tests/test_tool_<name>.py`)
-- GitHub or GitLab CI, including a job that rejects feature MRs aimed at `main` if you chose `dev`
+- GitHub or GitLab CI that runs the parts of `just check` side by side, and a job that rejects feature MRs aimed at `main` if you chose `dev`
+- [Trivy](https://trivy.dev) on both: known holes in packages and in the image, secrets in files, mistakes in Dockerfiles. It stands beside the gate, because a hole found today is no fault of today's change
 - One green example. Rust: who pays whom after a trip, a deep module behind one function. Python: `hello()`, and an `echo` tool when kind is not a library
 - Rust service: one program serves the API and a React page, in one image that `just e2e-image` tests too
 - Python service: Vite frontend talks only through `frontend/src/api.ts`; Postgres is a Compose service behind FastAPI

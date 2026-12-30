@@ -1,0 +1,15 @@
+# What Trivy looks for with `just scan`. An exception is a line in .trivyignore, with its reason and an end.
+exit-code: 1
+severity: [HIGH, CRITICAL]
+vulnerability:
+  # Without a fix there is nothing to do yet.
+  ignore-unfixed: true
+scan:
+  # Known holes in packages, secrets in files, mistakes in Dockerfiles.
+  scanners: [vuln, secret, misconfig]
+  # Git ignores these too.
+  skip-dirs: [.venv, "**/node_modules", "**/target", "**/dist"]
+  # No Dockerfile before Copier has filled it in. A test scans the one it becomes.
+  skip-files: [template/Dockerfile.jinja]
+  disable-telemetry: true
+  skip-version-check: true

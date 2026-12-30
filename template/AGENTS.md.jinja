@@ -9,6 +9,7 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 - `just e2e` — the end-to-end tests{% if frontend == 'vite' %}. They need Node and, once, `just browser`. What a failed one saw is in `e2e/test-results/`{% endif %}
 - `just test` — Cargo's tests alone, for a quick answer while you work
 - `just fmt` — format
+- `just scan` — known holes in packages, secrets in files, mistakes in Dockerfiles. Needs Docker
 {%- if kind == 'service' %}
 - `just run` — the server on `http://127.0.0.1:8000`{% if frontend == 'vite' %}, with the page as it was last built. `just web` beside it shows each change to the page at once{% endif %}
 - `just up` — the image, in Docker. `just e2e-image` runs the end-to-end tests on it
@@ -19,6 +20,7 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 - `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
 - `just test` — the other tests, for a quick answer while you work
 - `just fmt` — format
+- `just scan` — known holes in packages, secrets in files, mistakes in Dockerfiles{% if kind == 'service' %}; `just scan-image` looks into the built image{% if frontend == 'vite' %}s{% endif %}{% endif %}. Needs Docker
 {% if kind == 'service' %}
 - `just up` — `docker compose up --build` (API{% if frontend == 'vite' %}, web{% endif %}{% if database == 'postgres' %}, Postgres{% endif %})
 {% if frontend == 'vite' %}

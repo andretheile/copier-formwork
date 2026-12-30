@@ -6,6 +6,8 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 - `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, Rust, a C++ compiler, npm and, once, `uv run playwright install chromium`
 - `just e2e` — the end-to-end tests; `just test` — the others, for a quick answer while you work
+- `just scan` — Trivy: known holes, secrets, mistakes in Dockerfiles. Needs Docker
+- `just durations` — when the groups that CI splits the tests into are no longer about even
 - `just wizard` — localhost questionnaire on 127.0.0.1:8765
 - `uv run copier-formwork wizard --no-browser`
 
@@ -15,7 +17,8 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 - `template/` — files rendered into new projects. What only one language has is excluded in `copier.yml`; a file that both have branches on `language`
 - `src/copier_formwork/` — CLI + Starlette wizard
 - `src/copier_formwork/static/wizard.html` — single-file UI; field names must match `copier.yml`
-- `tests/e2e/` — click through the wizard, generate variants, run their own `just check`, and update one. Start here
+- `tests/e2e/` — click through the wizard, generate the variants in `projects.py`, run their own `just check` and their CI jobs, and update one. Start here
+- `.github/workflows/` and `template/.github/workflows/` name actions by commit. Dependabot raises only the first; raise the others with them
 - `tests/` — the other tests: layout of generated projects, the wizard's requests
 
 ## Do not
@@ -30,4 +33,4 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 ## Definition of done
 
-End-to-end tests matter more than all others: one shows the change as its user meets it, in the wizard or in a generated project. `just check` is green. If you change `copier.yml`, update the wizard and the variants in `tests/e2e/test_variants.py`.
+End-to-end tests matter more than all others: one shows the change as its user meets it, in the wizard or in a generated project. `just check` is green. If you change `copier.yml`, update the wizard and the variants in `tests/e2e/projects.py`.
