@@ -1,10 +1,30 @@
+{%- if database != 'none' -%}
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+{% endif -%}
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from {{ package_name }}.adapters.http import router
+{%- if database != 'none' %}
+from {{ package_name }}.adapters.storage import Storage
+from {{ package_name }}.settings import cors_origins, database_url
+
+
+@asynccontextmanager
+async def _open(app: FastAPI) -> AsyncIterator[None]:
+    async with Storage.open(database_url()) as storage:
+        app.state.storage = storage
+        yield
+
+
+app = FastAPI(title="{{ project_name }}", lifespan=_open)
+{%- else %}
 from {{ package_name }}.settings import cors_origins
 
 app = FastAPI(title="{{ project_name }}")
+{%- endif %}
 
 app.add_middleware(
     CORSMiddleware,

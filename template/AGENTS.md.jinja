@@ -18,14 +18,12 @@ This file is the map for coding agents: Codex, Grok Build, Antigravity, GitHub C
 {% else -%}
 - `just check` — format, lint, all tests: the one gate, here and in CI. A new check becomes part of it
 - `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
-- `just test` — the other tests, for a quick answer while you work
+- `just test` — the other tests, for a quick answer while you work{% if database == 'postgres' %}. They get a Postgres of their own, in Docker{% endif %}
 - `just fmt` — format
 - `just scan` — known holes in packages, secrets in files, mistakes in Dockerfiles{% if kind == 'service' %}; `just scan-image` looks into the built image{% if frontend == 'vite' %}s{% endif %}{% endif %}. Needs Docker
 {%- if kind == 'service' %}
-- `just up` — `docker compose up --build` (API{% if frontend == 'vite' %}, web{% endif %}{% if database == 'postgres' %}, Postgres{% endif %})
-{%- if frontend == 'vite' %}
-- `just web` — Vite dev server (proxies `/api` to FastAPI on port 8000)
-{%- endif %}
+- `just run` — the API on `http://127.0.0.1:8000`, new with each change{% if frontend == 'vite' %}. `just web` beside it does the same for the page{% endif %}
+- `just up` — all of it, in Docker
 {%- endif %}
 {%- if evals != 'off' %}
 - `just eval` — evaluation tests under `tests/evals/`
@@ -76,13 +74,22 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 {%- endif %}
 
 {% else -%}
+{% if kind == 'service' -%}
+- Whether a call waits is part of an interface: to change it later is to change every caller. What waits for a database, the network or a file is `async def` from the start, whatever is behind it today. What only computes is `def`, and so is a route that only computes.
+- Nothing in an `async def` may hold up its thread, or all other requests wait. `just check` finds some of it, such as `time.sleep`. A library that blocks goes through `asyncio.to_thread`, inside the module that uses it.
+{% endif -%}
+- Threads are no part of an interface. A module may use several of them inside, for what waits or for a part in Rust or C++, and no caller notices.
 - Do not add a name to `__all__`, take its `_` away or ignore a lint only to get past `just check`. It says that something crosses a border.
 - Keep each rule, format and limit in one module. Extend a module before you add one. When a file grows too long, make it a folder of the same name with the same interface: its callers stay as they are.
 {%- if kind == 'service' %}
 - `adapters/http/` only translates between HTTP and the rules: no rule stands there.
 {%- endif %}
 
+{% if database != 'none' -%}
+`adapters/storage/` shows a deep module: four calls, and behind them the driver, the tables, and what happens when the database is slow or gone. It stays, with your tables in place of the guest book. `hello` only shows where a rule goes, so remove it once your own first module stands.
+{%- else -%}
 `hello` only shows where a module goes. It is too small to be a good one, so remove it once your own first module stands.
+{%- endif %}
 
 {% endif -%}
 {% if language == 'rust' -%}
@@ -123,11 +130,11 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% endif -%}
 ## Layout
 {% if kind == 'service' %}
-- `src/{{ package_name }}/api.py` — composition root: CORS, include routers. No route handlers
+- `src/{{ package_name }}/api.py` — composition root: {% if database != 'none' %}opens the storage, {% endif %}CORS, include routers. No route handlers
 - `src/{{ package_name }}/domain/` — product rules. Imports nothing else of this project, no FastAPI and no database driver, so that a rule can be tested and moved without them
-- `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain{% if native != 'none' %} and the parts{% endif %}
-{%- if database == 'postgres' %}
-- `src/{{ package_name }}/adapters/postgres/` — the only client of Postgres, and so the only place for SQL and `DATABASE_URL`
+- `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain{% if database != 'none' %}{% if native != 'none' %},{% else %} and{% endif %} the storage{% endif %}{% if native != 'none' %} and the parts{% endif %}
+{%- if database != 'none' %}
+- `src/{{ package_name }}/adapters/storage/` — what is stored. The only place that knows the database, and `just check` refuses its driver anywhere else. `storage.py` says what the product does, such as `add`, and no SQL or row gets out. `database.py` is all that differs from one database to the other: so a switch stays in there
 {%- endif %}
 {%- if frontend == 'vite' %}
 - `frontend/` — browser app, served by nginx and not by FastAPI. Knows only the API, through `frontend/src/api.ts`. What stands here reaches every visitor, so no secret does
@@ -164,13 +171,11 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% elif kind == 'service' -%}
 - New capability → its end-to-end test, then `domain/<name>.py` and `adapters/http/<name>.py`, with its router in `adapters/http/router.py`{% if frontend == 'vite' %} and a function in `frontend/src/api.ts`{% endif %}
 {% endif -%}
-{% if language == 'rust' and database != 'none' -%}
-- What is stored, or its shape → a new file in `crates/storage/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is
+{% if database != 'none' -%}
+- What is stored, or its shape → a new file in `{% if language == 'rust' %}crates/storage{% else %}src/{{ package_name }}/adapters/storage{% endif %}/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is
 - Another database → only when chapter 8 has a reason for it, and the human agrees
-{% elif language == 'rust' and kind == 'service' -%}
-- Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a crate for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
-{% elif database == 'postgres' -%}
-- What is stored, or its shape → `adapters/postgres/`, and chapter 8 of `docs/architecture/`
+{% elif kind == 'service' -%}
+- Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a {% if language == 'rust' %}crate{% else %}module{% endif %} for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
 {% endif -%}
 {% if kind != 'package' and language == 'python' -%}
 - New tool → a file in `tools/`, its line in `registry.py`, which is the one list of tools, and `tests/test_tool_<name>.py`

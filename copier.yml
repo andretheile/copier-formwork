@@ -34,6 +34,12 @@ _message_after_update: |
 
   In Python, `just check` now holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
 
+  {% if language == 'python' and database == 'postgres' %}
+  Since version 0.6.0 `adapters/storage/` takes the place of `adapters/postgres/`, and the files that came with that are gone. If you have tables of your own there, they can stay beside the new ones until you move them. Bring the folder back, then name it in `STORAGE` in `tests/test_microarchitecture.py` and in chapter 5 of `docs/architecture/`:
+
+    git checkout HEAD -- src/{{ package_name }}/adapters/postgres
+  {% endif %}
+
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
     git show HEAD:docs/architecture/runtime.md
@@ -109,14 +115,12 @@ frontend:
 database:
   type: str
   help: Where a service keeps what it stores. SQLite is enough while one program on one machine writes, and the machine keeps its files.
-  # In Rust the default is none, because `copier update --defaults` gives it to each service from before SQLite came.
+  # In Rust the default is none, because `copier update --defaults` gives it to each service from before the question.
   choices:
     "None": none
-    "SQLite — one file, nothing else to run (Rust)":
-      value: sqlite
-      validator: "{% if language != 'rust' %}Only in Rust so far.{% endif %}"
+    "SQLite — one file, nothing else to run": sqlite
     "Postgres — a server of its own, in Docker Compose": postgres
-  default: "{% if kind == 'service' and language == 'python' %}postgres{% else %}none{% endif %}"
+  default: "{% if kind == 'service' and language == 'python' %}sqlite{% else %}none{% endif %}"
   when: "{{ kind == 'service' }}"
 
 native:
@@ -195,7 +199,7 @@ _exclude:
   - "{% if git_host != 'gitlab' %}.gitlab{% endif %}"
   - "{% if kind != 'service' %}docker-compose.yml{% endif %}"
   - "{% if kind != 'service' %}docs/architecture/07-deployment-view.md{% endif %}"
-  - "{% if language != 'rust' or database == 'none' %}docs/architecture/08-concepts.md{% endif %}"
+  - "{% if database == 'none' %}docs/architecture/08-concepts.md{% endif %}"
   - "{% if kind != 'service' %}Dockerfile{% endif %}"
   - "{% if kind != 'service' %}.dockerignore{% endif %}"
   - "{% if kind != 'service' or language != 'python' %}.env.example{% endif %}"
@@ -205,9 +209,12 @@ _exclude:
   - "{% if kind != 'service' %}src/{{ package_name }}/adapters{% endif %}"
   - "{% if kind == 'service' %}src/{{ package_name }}/hello.py{% endif %}"
   - "{% if kind != 'service' %}tests/test_api.py{% endif %}"
-  - "{% if database != 'postgres' %}src/{{ package_name }}/adapters/postgres{% endif %}"
+  - "{% if database == 'none' %}src/{{ package_name }}/adapters/storage{% endif %}"
+  - "{% if database == 'none' %}src/{{ package_name }}/adapters/http/storage.py{% endif %}"
+  - "{% if database == 'none' %}src/{{ package_name }}/adapters/http/guests.py{% endif %}"
+  - "{% if database == 'none' %}/tests/conftest.py{% endif %}"
+  - "{% if database == 'none' %}tests/test_storage.py{% endif %}"
   - "{% if database != 'postgres' %}tests/test_database_compose.py{% endif %}"
-  - "{% if database != 'postgres' %}tests/test_ready.py{% endif %}"
   - "{% if language != 'python' or frontend != 'vite' %}/frontend{% endif %}"
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
   - "{% if frontend != 'vite' %}docs/ui.md{% endif %}"

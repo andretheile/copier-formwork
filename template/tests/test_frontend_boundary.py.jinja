@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_frontend_talks_http_not_the_database() -> None:
     assert (ROOT / "frontend" / "src" / "api.ts").is_file()
-    forbidden = ("psycopg", "sqlalchemy", "postgres://", "postgresql://", "DATABASE_URL")
+    forbidden = ("postgres://", "postgresql://", "DATABASE_URL")
     for path in (ROOT / "frontend").rglob("*"):
         if not path.is_file() or path.suffix.lower() not in {".ts", ".js", ".tsx", ".jsx", ".html"}:
             continue

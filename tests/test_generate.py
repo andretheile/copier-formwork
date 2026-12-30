@@ -77,7 +77,7 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert "Apache License" in (dest / "LICENSE").read_text(encoding="utf-8")
     assert (dest / "src" / "demo_svc" / "domain" / "hello.py").is_file()
     assert (dest / "src" / "demo_svc" / "adapters" / "http" / "router.py").is_file()
-    assert (dest / "src" / "demo_svc" / "adapters" / "postgres" / "ping.py").is_file()
+    assert (dest / "src" / "demo_svc" / "adapters" / "storage" / "storage.py").is_file()
     assert not (dest / "src" / "demo_svc" / "hello.py").exists()
     assert not (dest / "src" / "demo_svc" / "db.py").exists()
     assert (dest / "docker-compose.yml").is_file()
@@ -87,7 +87,7 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert "postgres:" in compose
     assert "web:" in compose
     api_ts = (dest / "frontend" / "src" / "api.ts").read_text(encoding="utf-8")
-    assert "/hello" in api_ts
+    assert "/guests" in api_ts
     assert (dest / ".gitlab-ci.yml").is_file()
     assert not (dest / ".github").exists()
     assert not (dest / "ARCHITECTURE.md").exists()
@@ -97,7 +97,7 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert "just check" in (dest / "AGENTS.md").read_text(encoding="utf-8")
     assert (dest / "tests" / "test_frontend_boundary.py").is_file()
     assert (dest / "tests" / "test_database_compose.py").is_file()
-    assert (dest / "tests" / "test_ready.py").is_file()
+    assert (dest / "tests" / "test_storage.py").is_file()
 
 
 def test_generate_package_github(tmp_path: Path) -> None:
@@ -151,10 +151,10 @@ def test_generate_service_api_only(tmp_path: Path) -> None:
     assert not (dest / "src" / "demo_api" / "db.py").exists()
     assert (dest / "src" / "demo_api" / "domain" / "hello.py").is_file()
     assert (dest / "src" / "demo_api" / "adapters" / "http" / "router.py").is_file()
-    assert not (dest / "src" / "demo_api" / "adapters" / "postgres").exists()
+    assert not (dest / "src" / "demo_api" / "adapters" / "storage").exists()
     assert not (dest / "tests" / "test_frontend_boundary.py").exists()
     assert not (dest / "tests" / "test_database_compose.py").exists()
-    assert not (dest / "tests" / "test_ready.py").exists()
+    assert not (dest / "tests" / "test_storage.py").exists()
     compose = (dest / "docker-compose.yml").read_text(encoding="utf-8")
     assert "postgres:" not in compose
     assert "web:" not in compose

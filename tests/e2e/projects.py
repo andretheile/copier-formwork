@@ -41,6 +41,14 @@ VARIANTS: dict[str, dict[str, str]] = {
         "evals": "off",
         "python_version": "3.13",
     },
+    "service-sqlite": {
+        "kind": "service",
+        "git_host": "github",
+        "integration_branch": "main",
+        "frontend": "vite",
+        "database": "sqlite",
+        "evals": "off",
+    },
     "service-bare": {
         "kind": "service",
         "git_host": "gitlab",
@@ -54,7 +62,7 @@ VARIANTS: dict[str, dict[str, str]] = {
         "git_host": "gitlab",
         "integration_branch": "main",
         "frontend": "none",
-        "database": "none",
+        "database": "postgres",
         "native": "both",
         "evals": "off",
     },

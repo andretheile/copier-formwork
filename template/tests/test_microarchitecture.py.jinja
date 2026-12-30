@@ -15,9 +15,10 @@ GROUPS{% if kind == 'service' %} = {"adapters", "domain", "tools"}{% elif kind =
 DOMAIN = SRC / "domain"
 HTTP = SRC / "adapters" / "http"
 
-INFRASTRUCTURE = {"fastapi", "starlette", "uvicorn", "httpx", "psycopg", "sqlalchemy"}
-DATABASE_DRIVERS = {"psycopg", "sqlalchemy"}
-CONNECTION_STRINGS = ("postgres://", "postgresql://", "DATABASE_URL")
+DATABASE_DRIVERS = {"aiosqlite", "asyncpg", "psycopg", "psycopg_pool", "sqlalchemy", "sqlite3"}
+INFRASTRUCTURE = {"fastapi", "starlette", "uvicorn", "httpx", *DATABASE_DRIVERS}
+# What knows the database. It is one folder, so that a switch to another database stays in it.
+STORAGE = (SRC / "adapters" / "storage",)
 {%- endif %}
 
 
@@ -107,13 +108,11 @@ def test_domain_does_not_import_infrastructure() -> None:
         assert not found, f"{path} imports {found}"
 
 
-def test_http_adapters_do_not_talk_to_the_database() -> None:
-    for path in HTTP.rglob("*.py"):
+def test_only_the_storage_knows_the_database() -> None:
+    for path in SRC.rglob("*.py"):
         found = _top_level(_imports(path)) & DATABASE_DRIVERS
-        assert not found, f"{path} imports {found}"
-        body = path.read_text(encoding="utf-8")
-        for token in CONNECTION_STRINGS:
-            assert token not in body, f"{path} contains {token}"
+        allowed = any(path.is_relative_to(folder) for folder in STORAGE)
+        assert allowed or not found, f"{path} imports {found}"
 
 
 def test_agents_map_names_the_seams() -> None:

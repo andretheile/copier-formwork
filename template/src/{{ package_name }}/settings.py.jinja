@@ -8,11 +8,14 @@ def cors_origins() -> list[str]:
         "http://localhost:5173,http://localhost:8080",
     )
     return [part.strip() for part in raw.split(",") if part.strip()]
+{%- if database != 'none' %}
 
 
-def is_ready() -> bool:
-    """Whether everything answers that a request needs."""
-{% if database == 'postgres' %}    from {{ package_name }}.adapters.postgres import ping_database
-
-    return ping_database()
-{%- else %}    return True{% endif %}
+def database_url() -> str:
+    """Where the database is. Without it the program does not start."""
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        example = "{% if database == 'sqlite' %}sqlite:{{ project_name }}.db{% else %}postgresql://user:password@host/name{% endif %}"
+        raise ValueError(f"DATABASE_URL must say where the database is, such as {example}")
+    return url
+{%- endif %}

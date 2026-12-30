@@ -25,9 +25,10 @@ flowchart TB
 {%- endif %}
   api["api.py"] --> http["adapters/http"]
   http --> domain["domain"]
-  http --> settings["settings.py"]
-{%- if database == 'postgres' %}
-  settings --> postgres["adapters/postgres"]
+  api --> settings["settings.py"]
+{%- if database != 'none' %}
+  api --> storage["adapters/storage"]
+  http --> storage
 {%- endif %}
   registry["registry.py"] --> tools["tools"]
 {%- if native in ['rust', 'both'] %}
@@ -73,8 +74,8 @@ flowchart TB
 {%- elif kind == 'service' %}
 | `src/{{ package_name }}/domain/` | The rules of the product | How each rule is worked out. It knows nothing of HTTP or data |
 | `src/{{ package_name }}/adapters/http/` | The API | HTTP: addresses, status codes, field names |
-{%- if database == 'postgres' %}
-| `src/{{ package_name }}/adapters/postgres/` | What is stored | SQL, the driver and `DATABASE_URL` |
+{%- if database != 'none' %}
+| `src/{{ package_name }}/adapters/storage/` | What is stored: the guest book | The database: which one it is, its driver, its SQL, its tables and how they change{% if database == 'sqlite' %}, and the threads that wait for it{% else %}, its connections, and what happens when it hangs{% endif %} |
 {%- endif %}
 | `src/{{ package_name }}/tools/` | What an agent may do, listed in `registry.py` | How each tool does it |
 {%- if native in ['rust', 'both'] %}

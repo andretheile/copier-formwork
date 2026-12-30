@@ -85,6 +85,7 @@ Input that is no list of expenses gives a sentence on standard error and a faili
 There is an answer for every list of expenses, so a caller has no error to handle.
 {%- endif %}
 {%- elif kind == 'service' -%}
+{% if database == 'none' -%}
 ## Somebody is greeted by name
 
 ```mermaid
@@ -112,10 +113,45 @@ sequenceDiagram
   http-->>program: the greeting
 {%- endif %}
 ```
+{%- else -%}
+## Somebody signs the guest book
 
-## It is asked whether it is well
+```mermaid
+sequenceDiagram
+{%- if frontend == 'vite' %}
+  actor person as Person
+  participant frontend
+{%- else %}
+  actor program as Another program
+{%- endif %}
+  participant http as adapters/http
+  participant storage as adapters/storage
+  participant domain
+{%- if frontend == 'vite' %}
+  person->>frontend: a name
+  frontend->>http: POST /api/guests, which nginx passes on as /guests
+{%- else %}
+  program->>http: POST /guests
+{%- endif %}
+  http->>storage: add(name)
+  http->>storage: guests()
+  storage-->>http: who was here
+  http->>domain: hello(name)
+  domain-->>http: the greeting
+{%- if frontend == 'vite' %}
+  http-->>frontend: the greeting and all guests
+  frontend-->>person: the greeting and all guests
+{%- else %}
+  http-->>program: the greeting and all guests
+{%- endif %}
+```
 
-`GET /health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `GET /ready` answers once all that it needs is there{% if database == 'postgres' %}: it asks Postgres through `adapters/postgres`{% endif %}.
+While one request waits for the database, the others go on. A route that waits is `async def`; one that only computes, such as `GET /hello`, is `def`, and FastAPI runs it in a thread.
+{%- endif %}
+
+## It {% if database != 'none' %}starts, and {% endif %}is asked whether it is well
+
+{% if database != 'none' %}It opens the database and brings its tables up to date. When it cannot, it says why and ends, and Docker starts it again. {% endif %}`GET /health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `GET /ready` answers once all that it needs is there{% if database != 'none' %}, and asks the database each time{% endif %}.
 {%- elif kind == 'agent' -%}
 ## Somebody uses a tool
 

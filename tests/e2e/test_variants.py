@@ -85,6 +85,7 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
         ("service-full", "frontend/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
+        ("service-sqlite", "frontend/src/main.ts", ".then(show, ", ".then(() => {}, "),
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),
@@ -238,7 +239,7 @@ def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path)
 
     parts = {
         "registry": f"{package}/registry.py",
-        "storage": "crates/storage",
+        "storage/": "crates/storage" if "crates/" in text else f"{package}/adapters/storage",
         "FastAPI": f"{package}/api.py",
         "frontend": "frontend",
         "hooks": ".pre-commit-config.yaml",
@@ -291,10 +292,10 @@ def test_a_new_part_needs_its_line_in_the_architecture(
 @pytest.mark.parametrize(
     "line",
     [
-        "from svc.adapters.postgres.ping import ping_database",
-        "from svc.adapters import postgres",
+        "from svc.adapters.storage import Storage",
+        "from svc.adapters import storage",
         "import svc.settings",
-        "from ..adapters import postgres",
+        "from ..adapters import storage",
         "from .. import api",
         "import httpx",
     ],
@@ -302,6 +303,7 @@ def test_a_new_part_needs_its_line_in_the_architecture(
 def test_the_domain_cannot_import_outward(line: str, tmp_path: Path) -> None:
     project = _service(tmp_path)
     tests = [sys.executable, "-m", "pytest", "-q", "tests/test_microarchitecture.py"]
+    tests.append("--noconftest")  # That one needs the project's own packages.
     leak = project / "src" / "svc" / "domain" / "leak.py"
 
     # The words alone are no import.

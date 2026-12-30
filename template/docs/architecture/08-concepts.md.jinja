@@ -1,18 +1,27 @@
+{%- set storage = "crates/storage" if language == "rust" else "src/" ~ package_name ~ "/adapters/storage" -%}
 # 8. Concepts
 
 What holds for all parts.
 
 ## Data
 
-`crates/storage` keeps it in {% if database == 'sqlite' %}SQLite, which is one file{% else %}Postgres{% endif %}. No other part knows that.
+`{{ storage }}` keeps it in {% if database == 'sqlite' %}SQLite, which is one file{% else %}Postgres{% endif %}. No other part knows that.
 
 | Table | What a line is | Good to know |
 |---|---|---|
+{%- if language == 'rust' %}
 | `expense` | What one person paid for several, in one group | A group is no more than a name, and begins with its first expense. `shared_by` is a list of names, in JSON |
+{%- else %}
+| `guest` | One name in the guest book | Whoever comes twice is there twice |
+{%- endif %}
 
+{% if language == 'python' -%}
+Nobody signs in. Whoever {% if frontend == 'vite' %}opens the page{% else %}reaches the API{% endif %} sees all names and can add one.
+{%- else -%}
 Nobody signs in. Whoever knows the name of a group sees what it paid and can add to it{% if frontend == 'vite' %}, so the page makes up a name that nobody can guess, and has it in its address{% endif %}.
+{%- endif %}
 
-A change to the tables is a new file in `crates/storage/migrations/`, with the next number. When the program starts, it runs the ones that this database has not seen. One that has run stays as it is: with a changed one the program does not start.
+A change to the tables is a new file in `{{ storage }}/migrations/`, with the next number. When the program starts, it runs the ones that this database has not seen. One that has run stays as it is: {% if language == 'rust' %}with a changed one the program does not start{% else %}a change in it would never reach this database{% endif %}.
 
 ## Which database
 
@@ -27,7 +36,7 @@ Postgres is worth a server of its own while one of these is true. Without any of
 - Other programs need the same data.
 - You need something that only Postgres has.
 
-The rest of the program does not notice which one it is, so the switch is one command. It changes `crates/storage` and what runs around it:
+The rest of the program does not notice which one it is, so the switch is one command. It changes `{{ storage }}` and what runs around it:
 
 ```bash
 uvx copier update --data database={% if database == 'sqlite' %}postgres{% else %}sqlite{% endif %}

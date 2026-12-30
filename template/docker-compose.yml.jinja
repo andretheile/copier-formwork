@@ -51,7 +51,10 @@ services:
     environment:
       CORS_ORIGINS: http://localhost:5173,http://localhost:8080
       {%- if database == 'postgres' %}
-      DATABASE_URL: postgresql://app:app@db:5432/{{ package_name }}
+      DATABASE_URL: postgresql://app:${DB_PASSWORD:-app}@db:5432/{{ package_name }}
+      {%- elif database == 'sqlite' %}
+    volumes:
+      - data:/data
       {%- endif %}
     {%- if database == 'postgres' %}
     depends_on:
@@ -63,6 +66,9 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+    {%- if database != 'none' %}
+    restart: unless-stopped
+    {%- endif %}
 {% if frontend == 'vite' %}
   web:
     build: ./frontend
@@ -82,20 +88,25 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
       POSTGRES_DB: {{ package_name }}
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d {{ package_name }}"]
-      interval: 2s
+      # Over the network: while it sets itself up for the first time, it answers only inside the container.
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "app", "--dbname", "{{ package_name }}"]
+      interval: 1s
       timeout: 5s
-      retries: 15
+      retries: 60
+    restart: unless-stopped
 {% endif %}
 {% if database == 'postgres' %}
 volumes:
   pgdata:
+{% elif database == 'sqlite' %}
+volumes:
+  data:
 {% endif %}
 {%- endif %}

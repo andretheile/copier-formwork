@@ -17,7 +17,8 @@ from copier_formwork.paths import template_root
 
 
 @pytest.mark.parametrize(
-    ("language", "kind"), [("Rust", "Service"), ("Rust", "Command"), ("Python", "AI agent")]
+    ("language", "kind"),
+    [("Rust", "Service"), ("Rust", "Command"), ("Python", "Service"), ("Python", "AI agent")],
 )
 def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     language: str, kind: str, page: Page, wizard: str, tmp_path: Path
@@ -37,7 +38,7 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
         choose("Command")
         choose("Python")
         expect(page.get_by_role("radio", name="Service")).to_be_checked()
-        expect(page.get_by_role("radio", name="Postgres")).to_be_checked()
+        expect(page.get_by_role("radio", name="SQLite")).to_be_checked()
         choose("Rust and C++")
         choose("No evals")
     choose(kind)

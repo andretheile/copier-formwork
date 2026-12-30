@@ -1,0 +1,28 @@
+from typing import Annotated
+
+from fastapi import APIRouter
+from pydantic import BaseModel, StringConstraints
+
+from {{ package_name }}.adapters.http.storage import Stored
+from {{ package_name }}.domain.hello import hello
+
+router = APIRouter()
+
+
+class Guest(BaseModel):
+    """Somebody who signs the guest book."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+@router.get("/guests")
+async def guests_route(storage: Stored) -> dict[str, list[str]]:
+    """Who was here, the first one first."""
+    return {"guests": await storage.guests()}
+
+
+@router.post("/guests")
+async def add_route(guest: Guest, storage: Stored) -> dict[str, str | list[str]]:
+    """Greets a guest, who then stands in the book."""
+    await storage.add(guest.name)
+    return {"message": hello(guest.name), "guests": await storage.guests()}

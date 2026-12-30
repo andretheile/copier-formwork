@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from {{ package_name }}.adapters.storage.database import Database
+
+
+class Storage:
+    """The guest book.
+
+    A call fails when the database does. The reason is for the log, so no caller handles it.
+    """
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    @classmethod
+    @asynccontextmanager
+    async def open(cls, url: str) -> AsyncIterator[Storage]:
+        """Opens the database at `url` and brings its tables up to date.
+
+        {% if database == 'sqlite' %}`sqlite:app.db` is a file in this folder. One that is missing is made.{% else %}It looks like `postgresql://user:password@host/name`.{% endif %}
+        """
+        async with Database.open(url) as database:
+            yield cls(database)
+
+    async def add(self, name: str) -> None:
+        """Writes a guest into the book, also one who was here before."""
+        await self._database.run("INSERT INTO guest (name) VALUES ($1)", name)
+
+    async def guests(self) -> list[str]:
+        """Who was here, the first one first."""
+        return [name for (name,) in await self._database.run("SELECT name FROM guest ORDER BY id")]
+
+    async def is_ready(self) -> bool:
+        """Whether the database answers now."""
+        try:
+            await self._database.run("SELECT id FROM guest LIMIT 1")
+        except Exception:  # Whatever it is, the database cannot be used.
+            return False
+        return True
