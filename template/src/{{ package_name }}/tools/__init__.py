@@ -1,1 +1,1 @@
-"""Tool implementations. Add a module per tool and register it in registry.py."""
+"""What an agent can do. Each file in here is one tool, listed in registry.py."""

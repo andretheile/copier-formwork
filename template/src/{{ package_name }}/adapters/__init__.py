@@ -1,1 +1,1 @@
-"""Outbound adapters. Domain must not import this package."""
+"""What connects the rules to the world outside. Each folder in here is a module."""

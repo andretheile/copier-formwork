@@ -18,6 +18,7 @@ TOOLS: dict[str, Tool] = {
 
 
 def register(name: str, fn: Tool) -> None:
+    """Adds a tool while the program runs. ValueError if the name is taken."""
     if name in TOOLS:
         raise ValueError(f"tool already registered: {name}")
     TOOLS[name] = fn

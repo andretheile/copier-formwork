@@ -6,6 +6,7 @@ import psycopg
 
 
 def ping_database() -> bool:
+    """Whether the database answers. No address for it counts as no."""
     url = os.environ.get("DATABASE_URL")
     if not url:
         return False

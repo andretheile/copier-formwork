@@ -45,22 +45,43 @@ End-to-end tests matter more than all other tests: only they show that the produ
 - Keep them few and whole. The many cases of one rule belong in a test of that rule in {% if language == 'rust' %}its crate's `tests/`{% else %}`tests/`{% endif %}. Do not write such a test for what an end-to-end test already shows.
 - One that fails now and then has a cause, in the product or in the test. Find it: no retry, no skip, no weaker check.
 
-{% if language == 'rust' -%}
 ## Modules: deep, with small interfaces
 
 These rules take their ideas from John Ousterhout's book *A Philosophy of Software Design*. A deep module hides much behind little: whoever uses it has to learn less than it does for them.
 
+{% if language == 'rust' -%}
 - A crate in `crates/` is a module, and what is `pub` is its interface. Each `pub` item has a sentence that says what its caller needs to know; `just check` fails without one.
+{% else -%}
+- A file is a module, and its interface is every name without `_` in front. A folder is one too, and its interface is `__all__` in its `__init__.py`. `just check` refuses an import of anything else from outside.
+{%- if kind == 'service' %}
+- `domain/`, `adapters/` and `tools/` only group modules: each file or folder in them is one.
+{%- elif kind == 'agent' %}
+- `tools/` only groups modules: each file or folder in it is one.
+{%- endif %}
+- Each class, method and function without `_` in front has a docstring that says what its caller needs to know; `just check` fails without one.
+{% endif -%}
 - Before you add a module, write the call that its user should make. Hide the rest: formats, rounding, the order of steps, retries.
 - Functions that must be called in a certain order become one. A function that only passes its arguments on goes.
 - Define errors out of existence where you can: an answer for every input is better than a case for each caller to handle.
 - Do not ask for a setting that the module can work out itself.
+{% if language == 'rust' -%}
 - Do not allow a lint, or make something `pub`, only to get past the compiler. It says that something crosses a border.
 - Keep each rule, format and limit in one module. Extend a module before you add one. A new crate needs a small interface of its own, or a dependency that no other crate may have.
 {%- if kind != 'package' %}
 - The crates that know the rules know nothing of {% if kind == 'service' %}HTTP{% else %}the terminal{% endif %}. `crates/{% if kind == 'service' %}server{% else %}cli{% endif %}` only translates: no rule stands there.
 {%- endif %}
 
+{% else -%}
+- Do not add a name to `__all__`, take its `_` away or ignore a lint only to get past `just check`. It says that something crosses a border.
+- Keep each rule, format and limit in one module. Extend a module before you add one. When a file grows too long, make it a folder of the same name with the same interface: its callers stay as they are.
+{%- if kind == 'service' %}
+- `adapters/http/` only translates between HTTP and the rules: no rule stands there.
+{%- endif %}
+
+`hello` only shows where a module goes. It is too small to be a good one, so remove it once your own first module stands.
+
+{% endif -%}
+{% if language == 'rust' -%}
 `crates/settle` is the example: one function, and behind it rounding, netting and matching. Remove it{% if frontend == 'vite' %}, with its route and page,{% elif kind == 'service' %}, with its route,{% endif %} once your own first module stands.
 
 ## Layout
@@ -80,7 +101,7 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 {% if native != 'none' -%}
 ## Parts in other languages
 
-Python is the main language. A part in Rust or C++ is a deep module: much work behind a small interface. The idea is from John Ousterhout's book *A Philosophy of Software Design*.
+Python is the main language. A part in Rust or C++ is a deep module, and the rules above hold for it too.
 
 - Measure first, and look for a library that does it already{% if native in ['rust', 'both'] %}: for the example `parts/names` that would be `rapidfuzz`{% endif %}. A part has to be worth a compiler for everybody who builds this project.
 - Rust for code of your own. C++ only where the work sits in a C++ library{% if native in ['cpp', 'both'] %}, as `parts/area` does with Clipper2{% endif %}.
