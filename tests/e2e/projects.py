@@ -250,12 +250,12 @@ def in_docker(project: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[str]:
         run(project, "docker", "compose", "down", "--volumes", "--rmi", "local")
 
 
-def ask(address: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
+def ask(address: str, body: dict[str, Any] | None = None, patience: float = 20) -> tuple[int, Any]:
     """What a service answers to a request, or to a body that is sent to it."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(address, data, {"content-type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:
+        with urllib.request.urlopen(request, timeout=patience) as answer:
             return answer.status, json.load(answer)
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode()

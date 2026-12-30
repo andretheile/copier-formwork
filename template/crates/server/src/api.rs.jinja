@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 {%- endif %}
 use axum::routing::{any, get, post};
-use axum::{Json, Router};
+use axum::{% if database != 'none' or worker == 'python' %}{Extension, Json, Router}{% else %}{Json, Router}{% endif %};
 {%- if worker == 'python' %}
 use dates::{Dates, Question};
 {%- endif %}
@@ -21,6 +21,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 {% if database == 'none' -%}
 use settle::{Expense, Payment};
+{%- if worker == 'python' %}
+
+use crate::log::Reason;
+{%- endif %}
 
 pub(crate) fn routes(web: Option<PathBuf>{% if worker == 'python' %}, dates: Dates{% endif %}) -> Router {
     Router::new()
@@ -36,6 +40,8 @@ pub(crate) fn routes(web: Option<PathBuf>{% if worker == 'python' %}, dates: Dat
 {%- else -%}
 use settle::{Expense, settle};
 use storage::Storage;
+
+use crate::log::Reason;
 
 pub(crate) fn routes(storage: Storage, web: Option<PathBuf>{% if worker == 'python' %}, dates: Dates{% endif %}) -> Router {
     Router::new()
@@ -108,8 +114,8 @@ impl From<storage::Error> for Failed {
 
 impl IntoResponse for Failed {
     fn into_response(self) -> Response {
-        eprintln!("{}", self.0);
-        (StatusCode::INTERNAL_SERVER_ERROR, "Something is wrong on the server. Try again later.").into_response()
+        let reason = Extension(Reason(self.0.to_string()));
+        (StatusCode::INTERNAL_SERVER_ERROR, reason, "Something is wrong on the server. Try again later.").into_response()
     }
 }
 {%- endif %}
@@ -133,12 +139,12 @@ async fn covered(Json(shapes): Json<Shapes>) -> Result<Json<Value>, (StatusCode,
 {%- if worker == 'python' %}
 
 /// The day that somebody meant, or null. Without the worker only this one does not work, and says so.
-async fn day(State(dates): State<Dates>, Json(question): Json<Question>) -> Result<Json<Value>, (StatusCode, &'static str)> {
+async fn day(State(dates): State<Dates>, Json(question): Json<Question>) -> Result<Json<Value>, (StatusCode, Extension<Reason>, &'static str)> {
     match dates.meant(&question).await {
         Ok(day) => Ok(Json(json!({ "day": day }))),
         Err(away) => {
-            eprintln!("{away}");
-            Err((StatusCode::SERVICE_UNAVAILABLE, "Days in words are not understood at the moment. Try again later."))
+            let sorry = "Days in words are not understood at the moment. Try again later.";
+            Err((StatusCode::SERVICE_UNAVAILABLE, Extension(Reason(away.to_string())), sorry))
         }
     }
 }

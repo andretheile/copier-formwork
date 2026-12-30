@@ -23,7 +23,10 @@ class Service:
         self.project = project
         self._rust = (project / "Cargo.toml").exists()
         api_only = not (self._rust or (project / "frontend").exists())
-        self._address = address if api_only else f"{address}/api"
+        api = "" if api_only else "/api"
+        self._address = f"{address}{api}"
+        self.route = f"{api}/groups/{{group}}" if self._rust else f"{api}/guests"
+        self.program = "app" if self._rust else "api"
 
     def ask(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
         """What it answers to a request, or to a body that is sent to it."""
@@ -39,6 +42,13 @@ class Service:
     def look(self) -> tuple[int, Any]:
         """Asks for what is stored."""
         return self.ask("/groups/trip" if self._rust else "/guests")
+
+    def log(self) -> str:
+        """What the runbook's command shows."""
+        runbook = (self.project / "docs" / "runbooks" / "README.md").read_text(encoding="utf-8")
+        chapter = runbook.split("## The log")[1].split("\n## ")[0]
+        (look,) = re.findall(r"```bash\n(.*?)```", chapter, re.DOTALL)
+        return run(self.project, "bash", "-ec", look)
 
     def stored(self) -> list[str]:
         """The names, the first one first."""
@@ -83,6 +93,8 @@ def test_what_is_stored_lasts_and_comes_back_from_a_backup(service: Service) -> 
     service.store("Cy")
     assert service.stored() == ["Ada", "Cy"]
 
+    _the_log_says_how_it_went_and_not_who_asked(service)
+
     # Many write at once, and nothing gets lost.
     with ThreadPoolExecutor(50) as people:
         many = [people.submit(service.store, f"Guest {number}") for number in range(500)]
@@ -97,6 +109,22 @@ def test_what_is_stored_lasts_and_comes_back_from_a_backup(service: Service) -> 
         _more_wait_than_there_are_threads(service)
         _a_query_that_takes_too_long_ends(service)
         assert len(service.stored()) == 502
+
+
+def _the_log_says_how_it_went_and_not_who_asked(service: Service) -> None:
+    """A line for each request, and none for what asks all the time."""
+    assert service.ask("/health")[0] == service.ask("/ready")[0] == 200
+    assert service.look()[0] == 200
+    service.ask("/nothing/secret?word=secret")
+    log = service.log()
+    when, how = r"\d{4}-\d\d-\d\dT[\d:]{8}\.\d+Z", r"status=200 ms=\d+"
+    line = rf"\| {when}  INFO request method=GET path={re.escape(service.route)} {how}$"
+    assert re.search(line, log.splitlines()[-2]), log
+    # Whoever knows the name of a group can see it.
+    assert not re.search(r"secret|trip|health|ready", log), log
+    keeps = ["docker", "inspect", "--format", "{{.HostConfig.LogConfig.Type}}"]
+    program = run(service.project, "docker", "compose", "ps", "--quiet", service.program).strip()
+    assert run(service.project, *keeps, program).strip() == "local", "Its log never ends."
 
 
 def _more_wait_than_there_are_threads(service: Service) -> None:
@@ -141,6 +169,8 @@ def _a_query_that_takes_too_long_ends(service: Service) -> None:
             begin = time.monotonic()
             assert service.look()[0] == 500
             assert 3 < time.monotonic() - begin < 10
+            line = f"ERROR request method=GET path={service.route} status=500 ms="
+            assert re.search(re.escape(line) + r"\d+ reason=", service.log())
             assert run(service.project, *psql, "-c", waiting).strip() == "0"
         finally:
             end = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"

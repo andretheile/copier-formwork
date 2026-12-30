@@ -10,6 +10,12 @@ use std::time::Duration;
 use server::{Settings, app};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
+{%- if database == 'postgres' %}
+use tracing::Level;
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
+{%- endif %}
 
 fn main() -> ExitCode {
     let done = Settings::read(|name| std::env::var(name).ok()).map_err(Into::into).and_then(|settings| match std::env::args().nth(1).as_deref() {
@@ -28,6 +34,14 @@ fn main() -> ExitCode {
 
 #[tokio::main]
 async fn run(settings: &Settings) -> Result<(), Box<dyn Error>> {
+    // The log goes to where the program prints. The libraries write to it too{% if database != 'none' %}, such as `sqlx` when a query is slow{% endif %}.
+{%- if database == 'postgres' %} Without a limit it also
+    // passes on what Postgres mentions, such as that a table is there already.
+    let limit = Targets::new().with_default(Level::INFO).with_target("sqlx", Level::WARN);
+    tracing_subscriber::fmt().with_target(false).finish().with(limit).init();
+{%- else %}
+    tracing_subscriber::fmt().with_target(false).init();
+{%- endif %}
     let (mut asked, mut interrupted) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
     let listener = TcpListener::bind(settings.address).await.map_err(|error| format!("cannot listen on {}: {error}", settings.address))?;
 {%- if database != 'none' %}

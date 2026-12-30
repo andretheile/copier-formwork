@@ -23,6 +23,9 @@ services:
         condition: service_healthy
 {%- endif %}
     read_only: true
+    # Docker's own way to keep the log never deletes anything. This one keeps the newest 100 MB.
+    logging:
+      driver: local
     restart: unless-stopped
 {%- if worker == 'python' %}
 
@@ -92,6 +95,9 @@ services:
     read_only: true
     # A large upload waits here.
     tmpfs: /tmp
+    # Docker's own way to keep the log never deletes anything. This one keeps the newest 100 MB.
+    logging:
+      driver: local
     restart: unless-stopped
 {% if database == 'postgres' %}
   db:

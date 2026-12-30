@@ -42,6 +42,8 @@ def test_without_its_worker_a_service_does_all_else(
             time.sleep(1)
             assert not any(request.done() for request in waiting)
             all_else_works()
+            with pytest.raises(TimeoutError):
+                ask(f"{address}/api/day", QUESTION, patience=1)
             for request in waiting:
                 request.result(timeout=10)
 
@@ -60,7 +62,11 @@ def test_without_its_worker_a_service_does_all_else(
         runbook = (project / "docs" / "runbooks" / "README.md").read_text(encoding="utf-8")
         chapter = runbook.split("## When the worker is away")[1].split("\n## ")[0]
         (look,) = re.findall(r"`(docker compose logs \w+)`", chapter)
-        assert "the worker for dates is away" in run(project, "bash", "-ec", look)
+        log = run(project, "bash", "-ec", look)
+        assert "status=503 ms=5" in log and 'reason="the worker for dates is away' in log
+        # One did not wait for the answer. What they asked is nobody's business.
+        assert "WARN request without an answer method=POST path=/api/day ms=" in log
+        assert QUESTION["words"] not in log
         (repair,) = re.findall(r"```bash\n(.*?)```", chapter, re.DOTALL)
         run(project, "bash", "-ec", repair)
         run(project, "docker", "compose", "up", "--wait")

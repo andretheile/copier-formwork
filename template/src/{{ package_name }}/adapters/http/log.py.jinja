@@ -1,0 +1,79 @@
+{%- set api = '/api' if frontend == 'vite' else '' -%}
+"""The log: a line for each request, in the words of the routes and not of whoever asks."""
+
+import logging
+import sys
+import time
+
+from fastapi import FastAPI
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+# Something asks these every few seconds. Only a bad answer is worth a line.
+QUIET = {"{{ api }}/health", "{{ api }}/ready"}
+
+
+def log_requests(app: FastAPI) -> None:
+    """Writes a line once a request has its answer.
+
+    What the package logs itself, with `logging.getLogger(__name__)`, goes to the same place.
+    """
+    line = "%(asctime)s.%(msecs)03dZ %(levelname)5s %(message)s"
+    form = logging.Formatter(line, "%Y-%m-%dT%H:%M:%S")
+    form.converter = time.gmtime
+    lines = logging.StreamHandler(sys.stdout)
+    lines.setFormatter(form)
+    package = logging.getLogger("{{ package_name }}")
+    package.setLevel(logging.INFO)
+    package.addHandler(lines)
+    # The server's own lines get the time too. Its line for a request would hold the whole address.
+    for handler in logging.getLogger("uvicorn").handlers:
+        handler.setFormatter(form)
+    logging.getLogger("uvicorn.access").disabled = True
+    app.add_middleware(_Requests)
+
+
+class _Requests:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        begin = time.monotonic()
+        answered = False
+
+        async def answer(message: Message) -> None:
+            nonlocal answered
+            if message["type"] == "http.response.start":
+                answered = True
+                _write(scope, message["status"], begin)
+            await send(message)
+
+        try:
+            await self._app(scope, receive, answer)
+        except Exception as error:
+            if not answered:
+                _write(scope, 500, begin, f" reason={type(error).__name__}")
+            raise
+
+
+def _write(scope: Scope, status: int, begin: float, reason: str = "") -> None:
+    path = _route(scope)
+    if path in QUIET and status < 500:
+        return
+    ms = round((time.monotonic() - begin) * 1000)
+    line = "request method=%s path=%s status=%d ms=%d%s"
+    level = logging.ERROR if status >= 500 else logging.INFO
+    logging.getLogger(__name__).log(level, line, scope["method"], path, status, ms, reason)
+
+
+def _route(scope: Scope) -> str:
+    """The route, such as `{{ api }}/guests/{name}`, and never the address itself.
+
+    That can hold what nobody else may read. An address without a route is a `*`.
+    """
+    route = scope.get("route")
+    # A route does not know the prefix of the router around it. FastAPI keeps the whole path here.
+    whole = scope.get("fastapi", {}).get("effective_route_context")
+    return "*" if route is None else getattr(whole or route, "path_format", "*")

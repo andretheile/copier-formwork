@@ -1,10 +1,12 @@
 //! What the server answers over HTTP: the API under `/api`, and the web app on every other path.
 
 mod api;
+mod log;
 mod settings;
 mod web;
 
 use axum::Router;
+use axum::middleware::from_fn;
 {%- if worker == 'python' %}
 use dates::Dates;
 {%- endif %}
@@ -18,19 +20,21 @@ pub use settings::{Settings, Wrong};
 /// Everything the server answers.
 pub fn app(settings: &Settings) -> Router {
     let api = api::routes(settings.web.clone(){% if worker == 'python' %}, Dates::at(&settings.dates_url){% endif %});
-    match &settings.web {
+    let all = match &settings.web {
         Some(folder) => api.merge(web::routes(folder)),
         None => api,
-    }
+    };
+    all.layer(from_fn(log::requests))
 }
 {%- else -%}
 /// Everything the server answers, once its database is open.
 pub async fn app(settings: &Settings) -> Result<Router, storage::Error> {
     let storage = Storage::open(&settings.database_url).await?;
     let api = api::routes(storage, settings.web.clone(){% if worker == 'python' %}, Dates::at(&settings.dates_url){% endif %});
-    Ok(match &settings.web {
+    let all = match &settings.web {
         Some(folder) => api.merge(web::routes(folder)),
         None => api,
-    })
+    };
+    Ok(all.layer(from_fn(log::requests)))
 }
 {%- endif %}

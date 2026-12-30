@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from {{ package_name }}.adapters.http import {% if frontend == 'vite' %}page_from, {% endif %}router
+from {{ package_name }}.adapters.http import log_requests, {% if frontend == 'vite' %}page_from, {% endif %}router
 {%- if database != 'none' %}
 from {{ package_name }}.adapters.storage import Storage
 from {{ package_name }}.settings import cors_origins, database_url{% if frontend == 'vite' %}, web_dir{% endif %}
@@ -52,6 +52,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+log_requests(app)
 
 {% if frontend == 'vite' -%}
 app.include_router(router, prefix="/api")
