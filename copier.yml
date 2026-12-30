@@ -248,6 +248,7 @@ _exclude:
   - "{% if worker == 'none' %}/crates/dates{% endif %}"
   - "{% if worker == 'none' %}/workers{% endif %}"
   - "{% if worker == 'none' %}/e2e/dates.spec.ts{% endif %}"
+  - "{% if worker == 'none' %}/web/src/Day.tsx{% endif %}"
   - "{% if database == 'none' %}/crates/storage{% endif %}"
   - "{% if frontend == 'vite' %}/crates/server/tests/e2e.rs{% endif %}"
   - "{% if kind != 'cli' %}/crates/cli{% endif %}"

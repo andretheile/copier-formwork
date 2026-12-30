@@ -21,7 +21,7 @@ To start a project with it, follow [README.md](README.md#for-coding-agents). Thi
 - `src/copier_formwork/static/wizard.html` — single-file UI; field names must match `copier.yml`
 - `tests/e2e/` — click through the wizard, generate the variants in `projects.py`, run their own `just check` and their CI jobs, and update one. Start here
 - `.github/workflows/` and `template/.github/workflows/` name actions by commit. Dependabot raises only the first; raise the others with them
-- `pyproject.toml` — its `version` makes a release when it is new on `main`. Projects update to the newest release, so raise it with a change to what they get
+- `pyproject.toml` — its `version` makes a release when it is new on `main`. Projects update to the newest release, so raise it with a change to what they get: the last number, as from 0.9.0 to 0.9.1. The middle one moves only when Andre says so
 - `tests/` — the other tests: layout of generated projects, the wizard's requests
 
 ## Do not

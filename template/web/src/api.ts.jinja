@@ -38,3 +38,18 @@ async function ask(address: string, request?: RequestInit): Promise<Group> {
   return { payments, expenses: expenses.map(({ payer, cents, shared_by }) => ({ payer, cents, sharedBy: shared_by })) }
 }
 {%- endif %}
+{%- if worker == 'python' %}
+
+/** The day that somebody meant with their words, such as `2026-02-27`, or null when nobody can tell. */
+export async function dayMeant(words: string): Promise<string | null> {
+  // Which day it is where this person is. Sweden writes it as the API does.
+  const today = new Date().toLocaleDateString('sv')
+  const answer = await fetch('/api/day', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ words, today }),
+  })
+  if (!answer.ok) throw new Error(await answer.text())
+  return (await answer.json()).day
+}
+{%- endif %}

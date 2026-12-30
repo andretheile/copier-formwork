@@ -114,6 +114,9 @@ Python only where the work sits in a Python library, as `workers/dates` does wit
 - Only its crate knows how to ask it: the JSON, the status codes and how long to wait stand in `crates/dates`. The server hands that crate the address from its settings and knows no more.
 - It gets all that it needs in one request, and keeps nothing. It knows neither the database nor the rules of the product.
 - It may be away. Then the one thing that needs it answers 503 in words that a person understands, and everything else goes on.
+{%- if frontend == 'vite' %}
+- The page asks the server, never the worker. `web/src/Day.tsx` shows what a person sees meanwhile: that it takes a moment, the answer, or that it does not work now.
+{%- endif %}
 - For work that takes longer than somebody waits, the server stores the job, answers at once, and calls the worker from a task. A queue of its own is worth it once one machine is not enough.
 - A new worker is a folder in `workers/` with a `main.py`, and a crate for it. It needs its address in `crates/server/src/settings.rs`, a service in `docker-compose.yml`, {% if git_host == 'github' %}the crate's name in `deny.toml`, which says who may use `reqwest`, {% endif %}and a line for each of the two in [chapter 5](docs/architecture/05-building-blocks.md). The recipes and CI find the folder by themselves. They start it and say where it is: `workers/dates` in `DATES_URL`.
 
@@ -197,6 +200,9 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% endif -%}
 {% if language == 'rust' -%}
 - New capability → its end-to-end test, then a crate in `crates/`{% if kind == 'service' %}, a route in `crates/server/src/api.rs`{% endif %}{% if frontend == 'vite' %} and a function in `web/src/api.ts`{% endif %}{% if kind == 'cli' %}, then its use in `crates/cli`{% endif %}
+{% if kind == 'service' -%}
+- A request of more than 2 MB, such as a photo → axum answers 413 until its route says how much it takes, here 20 MB: `post(add_photo).layer(DefaultBodyLimit::max(20_000_000))`. All of it is in memory meanwhile, and a proxy in front has a limit of its own
+{% endif -%}
 {% elif kind == 'service' -%}
 - New capability → its end-to-end test, then `domain/<name>.py` and `adapters/http/<name>.py`, with its router in `adapters/http/router.py`{% if frontend == 'vite' %} and a function in `frontend/src/api.ts`{% endif %}
 {% endif -%}

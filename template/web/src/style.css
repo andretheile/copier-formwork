@@ -30,7 +30,7 @@ button {
 }
 
 /* The next step: the one filled button. */
-form button {
+main > form button {
   border: 1px solid transparent;
   border-radius: 0.3rem;
   background: light-dark(#1f5c4d, #8fbfb0);
