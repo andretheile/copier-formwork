@@ -7,11 +7,13 @@ router = APIRouter()
 
 @router.get("/health")
 def health() -> dict[str, str]:
+    """Says that the program runs."""
     return {"status": "ok"}
 
 
 @router.get("/ready")
 def ready() -> dict[str, str]:
+    """Says whether it can work now: 503 means not yet."""
     if not is_ready():
         raise HTTPException(status_code=503, detail="database unavailable")
     return {"status": "ok"}

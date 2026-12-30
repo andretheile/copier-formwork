@@ -7,4 +7,5 @@ router = APIRouter()
 
 @router.get("/hello")
 def hello_route(name: str = "formwork") -> dict[str, str]:
+    """Greets by name."""
     return {"message": hello(name)}

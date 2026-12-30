@@ -72,7 +72,11 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+# D101 to D103: a class, method or function without `_` in front says what its caller needs to know.
+select = ["E", "F", "I", "UP", "B", "D101", "D102", "D103"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
 {%- if native != 'none' %}
 
 [tool.ruff.lint.isort]

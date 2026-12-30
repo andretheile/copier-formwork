@@ -23,7 +23,7 @@ A Python project can have parts in Rust, for fast code of your own, and in C++, 
 
 - **One command that says whether it is good.** `just check` runs format, lint and all tests. CI on GitHub or GitLab runs the same, side by side.
 - **End-to-end tests first.** They use the finished product as a person does: in a browser, over HTTP or in a terminal. Only they show that it works for that person.
-- **Deep modules with small interfaces.** In a Rust project, `AGENTS.md` has the rules and the compiler holds the borders. In a Python service, tests keep the core apart from HTTP and the database. The idea comes from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
+- **Deep modules with small interfaces.** `AGENTS.md` has the rules. What a module hides stays hidden: in Rust the compiler sees to that, in Python a test. The idea comes from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
 - **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there.
 - **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code.
 - **A look at known holes.** [Trivy](https://trivy.dev) checks packages, files and images in CI, and on your computer with `just scan`.

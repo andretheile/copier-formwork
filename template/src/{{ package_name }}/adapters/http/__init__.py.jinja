@@ -1,0 +1,5 @@
+"""The API. It translates between HTTP and the rules, and has no rule of its own."""
+
+from {{ package_name }}.adapters.http.router import router
+
+__all__ = ["router"]

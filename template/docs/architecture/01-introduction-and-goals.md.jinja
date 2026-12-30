@@ -17,4 +17,4 @@ In doubt, the upper one decides. These two came with the template. Add what this
 | Goal | What it means here | How it is checked |
 |---|---|---|
 | 1. It works for whoever uses it | Everything it offers was used as its user does, on the finished product | The end-to-end tests |
-| 2. It is easy to change | A part hides much behind a small interface, so that a change stays inside one | {% if language == 'rust' %}The compiler: a crate uses only what is `pub` in the crates that its `Cargo.toml` names{% elif kind == 'service' %}`tests/test_microarchitecture.py`: `domain/` imports nothing else of the project{% else %}Review{% endif %} |
+| 2. It is easy to change | A part hides much behind a small interface, so that a change stays inside one | {% if language == 'rust' %}The compiler: a crate uses only what is `pub` in the crates that its `Cargo.toml` names{% else %}`tests/test_microarchitecture.py`: a module is used only through its interface{% if kind == 'service' %}, and `domain/` imports nothing else of the project{% endif %}{% endif %} |

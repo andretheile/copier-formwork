@@ -121,6 +121,69 @@ def test_the_compiler_keeps_a_rust_module_behind_its_interface(
         run(project, "just", "lint")
 
 
+# A module that has grown from a file to a folder: what it offers, and how it works that out.
+TRIPS = {
+    "__init__.py": 'from .money import split\n\n__all__ = ["split"]\n',
+    "money.py": '''
+def split(cents: int, people: int) -> list[int]:
+    """What each one pays. The first ones pay the cents that are left."""
+    share, left = divmod(cents, people)
+    return [_more(share, number < left) for number in range(people)]
+
+
+def _more(share: int, more: bool) -> int:
+    return share + more
+'''.lstrip(),
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "module", "user"),
+    [
+        ("service-bare", "domain/trips", "src/{package}/adapters/http/trips.py"),
+        ("library-gitlab", "trips", "tests/test_trips.py"),
+        ("agent-github", "tools/trips", "src/{package}/agent.py"),
+    ],
+)
+def test_a_python_module_is_used_only_through_its_interface(
+    name: str, module: str, user: str, tmp_path: Path
+) -> None:
+    project, package = generate(name, tmp_path), name.replace("-", "_")
+    folder = project / "src" / package / module
+    folder.mkdir()
+    for file, code in TRIPS.items():
+        (folder / file).write_text(code, encoding="utf-8")
+    chapter = project / "docs" / "architecture" / "05-building-blocks.md"
+    line = f"| `src/{package}/{module}/` | Trips | How a sum is split |\n"
+    chapter.write_text(chapter.read_text(encoding="utf-8") + line, encoding="utf-8")
+    caller = project / user.format(package=package)
+    before = caller.read_text(encoding="utf-8") if caller.exists() else ""
+    dotted = f"{package}.{module.replace('/', '.')}"
+
+    def use(line: str) -> None:
+        caller.write_text(f"{line}  # noqa: F401\n{before}", encoding="utf-8")
+        run(project, "just", "fmt")
+
+    use(f"from {dotted} import split")
+    run(project, "just", "lint")
+    run(project, "just", "test")
+    for past in (f"from {dotted}.money import split", f"from {dotted}.money import _more"):
+        use(past)
+        with pytest.raises(AssertionError, match=f"imports {dotted}.money.* hides"):
+            run(project, "just", "test")
+
+
+def test_a_python_module_says_what_its_caller_needs_to_know(tmp_path: Path) -> None:
+    project = generate("library-gitlab", tmp_path)
+    module = project / "src" / "library_gitlab" / "hello.py"
+    text = module.read_text(encoding="utf-8")
+    module.write_text(f"{text}\n\ndef _own() -> None:\n    pass\n", encoding="utf-8")
+    run(project, "just", "lint")
+    module.write_text(f"{text}\n\ndef shallow() -> None:\n    pass\n", encoding="utf-8")
+    with pytest.raises(AssertionError, match="Missing docstring in public function"):
+        run(project, "just", "lint")
+
+
 @pytest.mark.parametrize(
     ("name", "file", "good", "bad"),
     [

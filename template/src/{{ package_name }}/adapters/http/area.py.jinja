@@ -7,11 +7,14 @@ router = APIRouter()
 
 
 class Shapes(BaseModel):
+    """Outlines, each a list of its corners."""
+
     outlines: list[list[tuple[float, float]]]
 
 
 @router.post("/covered")
 def covered_route(shapes: Shapes) -> dict[str, float]:
+    """The area that the outlines cover together. 422 says what is wrong with one."""
     try:
         return {"area": covered(shapes.outlines)}
     except ValueError as error:

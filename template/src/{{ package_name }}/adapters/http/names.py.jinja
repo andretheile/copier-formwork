@@ -7,10 +7,13 @@ router = APIRouter()
 
 
 class Question(BaseModel):
+    """A name as somebody wrote it, and the names that it can mean."""
+
     name: str
     known: list[str]
 
 
 @router.post("/closest")
 def closest_route(question: Question) -> dict[str, str | None]:
+    """The known name that was meant most likely, or null when none is known."""
     return {"name": closest(question.name, question.known)}

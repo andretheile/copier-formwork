@@ -29,6 +29,8 @@ _message_after_update: |
 
   In Python, CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
 
+  In Python, `just check` now holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 
     git show HEAD:docs/architecture/runtime.md
@@ -194,7 +196,6 @@ _exclude:
   - "{% if kind != 'service' %}src/{{ package_name }}/adapters{% endif %}"
   - "{% if kind == 'service' %}src/{{ package_name }}/hello.py{% endif %}"
   - "{% if kind != 'service' %}tests/test_api.py{% endif %}"
-  - "{% if kind != 'service' %}tests/test_microarchitecture.py{% endif %}"
   - "{% if database != 'postgres' %}src/{{ package_name }}/adapters/postgres{% endif %}"
   - "{% if database != 'postgres' %}tests/test_database_compose.py{% endif %}"
   - "{% if database != 'postgres' %}tests/test_ready.py{% endif %}"
