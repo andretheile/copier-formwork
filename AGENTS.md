@@ -19,6 +19,7 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 - `src/copier_formwork/static/wizard.html` — single-file UI; field names must match `copier.yml`
 - `tests/e2e/` — click through the wizard, generate the variants in `projects.py`, run their own `just check` and their CI jobs, and update one. Start here
 - `.github/workflows/` and `template/.github/workflows/` name actions by commit. Dependabot raises only the first; raise the others with them
+- `pyproject.toml` — its `version` makes a release when it is new on `main`. Projects update to the newest release, so raise it with a change to what they get
 - `tests/` — the other tests: layout of generated projects, the wizard's requests
 
 ## Do not

@@ -1,12 +1,12 @@
 [project]
 name = "copier-formwork"
-version = "0.1.0"
-description = "Copier templates for well-formed Rust and Python projects, and a localhost wizard."
+version = "0.2.0"
+description = "Start a Rust or Python project that is ready for real work: a Copier template with a wizard in your browser."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.12"
 authors = [{ name = "Andre" }]
-keywords = ["copier", "template", "agents", "architecture"]
+keywords = ["copier", "template", "rust", "python", "arc42", "end-to-end-testing", "coding-agents"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -24,6 +24,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/andretheile/copier-formwork"
 Repository = "https://github.com/andretheile/copier-formwork"
+Issues = "https://github.com/andretheile/copier-formwork/issues"
 
 [project.scripts]
 copier-formwork = "copier_formwork.cli:main"

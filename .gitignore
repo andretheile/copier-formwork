@@ -10,3 +10,5 @@ build/
 htmlcov/
 .DS_Store
 *.whl
+# Written by uv for work on this repository. Who installs the wizard gets current packages.
+uv.lock
