@@ -108,7 +108,7 @@ frontend:
 
 database:
   type: str
-  help: Where a service keeps what it stores. SQLite is enough while one server writes, on a machine that keeps its files.
+  help: Where a service keeps what it stores. SQLite is enough while one program on one machine writes, and the machine keeps its files.
   # In Rust the default is none, because `copier update --defaults` gives it to each service from before SQLite came.
   choices:
     "None": none

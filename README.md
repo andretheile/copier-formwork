@@ -77,7 +77,7 @@ You were given this address to start a project. This page is enough for that.
    Take this address even if you have a clone: the project keeps it, and gets later versions from there.
 
 3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker, and so does Postgres.
-4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example.
+4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example. A service has no sign-in: tell the human, and add one before it holds what not everybody may see.
 
 | Question | Answers | If you say nothing |
 |---|---|---|
@@ -85,9 +85,9 @@ You were given this address to start a project. This page is enough for that.
 | `language` | `rust`: the first choice. `python`: when a library that you need is in Python, or for an AI agent | `python` |
 | `kind` | `service`: answers over HTTP. `cli`: a command, only in Rust. `package`: a library. `agent`: an AI agent, only in Python | `service` |
 | `git_host` | `github`, `gitlab` | `gitlab` |
-| `integration_branch` | `main`: every change is merged there. `dev`: changes collect there until a release | `dev` |
+| `integration_branch` | `main`: every change is merged there, which is simpler. `dev`: changes collect there until a release | `dev` |
 | `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
-| `database` | Only for a service. `sqlite`: one file, only in Rust so far, and enough while one server writes. `postgres`: when several servers write, or the machine does not keep its files. `none` | `postgres` in Python, `none` in Rust |
+| `database` | Only for a service. `sqlite`: one file, only in Rust so far, and enough while one program on one machine writes. `postgres`: when several write, or the machine does not keep its files. `none` | `postgres` in Python, `none` in Rust |
 | `native` | Only in Python. `rust`: a part for fast code. `cpp`: a part for a C++ library. `both`, `none` | `none` |
 | `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` |
 

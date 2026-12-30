@@ -168,7 +168,7 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 - What is stored, or its shape → a new file in `crates/storage/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is
 - Another database → only when chapter 8 has a reason for it, and the human agrees
 {% elif language == 'rust' and kind == 'service' -%}
-- Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a crate for it. `postgres` instead when more than one server has to write, or the machine does not keep its files
+- Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a crate for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
 {% elif database == 'postgres' -%}
 - What is stored, or its shape → `adapters/postgres/`, and chapter 8 of `docs/architecture/`
 {% endif -%}
