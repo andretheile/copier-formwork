@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -12,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from copier import run_copy, run_update
-from projects import VARIANTS, docker_runs, run, run_steps
+from projects import VARIANTS, docker_runs, environment, run, run_steps
 
 from copier_formwork import server
 from copier_formwork.paths import REPOSITORY, template_commit, template_root
@@ -93,7 +92,7 @@ def test_a_python_project_that_has_grown_gets_a_part_in_rust(
 
     run_update(project, data={"native": "rust"}, defaults=True, overwrite=True, quiet=True)
 
-    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    env = environment()
     program = "from demo import closest; print(closest('adda', ['Ben', 'Ada']))"
     command = ["uv", "run", "python", "-c", program]
     done = subprocess.run(command, cwd=project, env=env, check=True, capture_output=True, text=True)

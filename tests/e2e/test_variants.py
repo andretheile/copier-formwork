@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
-from projects import VARIANTS, docker_runs, generate, run
+from projects import VARIANTS, docker_runs, environment, generate, run
 
 from copier_formwork.server import generate_project
 
@@ -55,16 +55,13 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
             assert yaml.safe_load(path.read_text(encoding="utf-8")), path
 
 
-def test_one_command_starts_a_python_service_with_its_page(
-    tmp_path: Path, page: Page, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_one_command_starts_a_python_service_with_its_page(tmp_path: Path, page: Page) -> None:
     project = generate("service-sqlite", tmp_path)
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = str(free.getsockname()[1])
-    monkeypatch.setenv("UVICORN_PORT", port)
-    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
-    with subprocess.Popen(["just", "run"], cwd=project, start_new_session=True) as program:
+    env = {**environment(), "UVICORN_PORT": port}
+    with subprocess.Popen(["just", "run"], cwd=project, env=env, start_new_session=True) as program:
         try:
             deadline = time.monotonic() + 60
             while subprocess.run(["curl", "-sf", f"http://127.0.0.1:{port}/api/ready"]).returncode:
@@ -75,7 +72,8 @@ def test_one_command_starts_a_python_service_with_its_page(
             page.get_by_role("button", name="Greet").click()
             expect(page.get_by_role("listitem")).to_have_text("Ada")
         finally:
-            os.killpg(program.pid, signal.SIGINT)
+            if program.poll() is None:
+                os.killpg(program.pid, signal.SIGINT)
 
 
 @pytest.mark.parametrize("name", VARIANTS)

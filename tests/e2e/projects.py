@@ -169,15 +169,25 @@ VARIANTS: dict[str, dict[str, str]] = {
 }
 
 
-def run(project: Path, *command: str) -> str:
-    """Run a command in the project as its developer would, without this repository's Python.
+def environment() -> dict[str, str]:
+    """That of a developer in a generated project, without this repository's Python.
 
     `uv run` names its venv in VIRTUAL_ENV, and CI pins its version in UV_PYTHON.
     """
     ours = {"VIRTUAL_ENV", "UV_PYTHON"}
-    env = {key: value for key, value in os.environ.items() if key not in ours}
+    return {key: value for key, value in os.environ.items() if key not in ours}
+
+
+def run(project: Path, *command: str) -> str:
+    """Run a command in the project as its developer would."""
     done = subprocess.run(
-        command, cwd=project, env=env, check=False, capture_output=True, text=True, timeout=600
+        command,
+        cwd=project,
+        env=environment(),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     output = done.stdout + done.stderr
     assert done.returncode == 0, f"{' '.join(command)}\n{output}"
@@ -253,7 +263,7 @@ def ask(address: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
 
 def run_steps(folder: Path, steps: str) -> None:
     """Runs commands one after the other in one shell, as somebody who pastes them."""
-    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    env = environment()
     env |= {f"GIT_{who}_NAME": "Test" for who in ("AUTHOR", "COMMITTER")}
     env |= {f"GIT_{who}_EMAIL": "test@example.com" for who in ("AUTHOR", "COMMITTER")}
     # The first branch of a git that nobody has set up.
