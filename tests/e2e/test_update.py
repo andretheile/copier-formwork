@@ -263,6 +263,18 @@ def test_a_service_from_before_says_goodbye_to_the_tools_of_an_agent(
     run(project, "just", "test")
 
 
+def test_an_update_says_only_what_concerns_the_project(template: Path, tmp_path: Path) -> None:
+    project = server.generate_project(tmp_path / "demo", {**VARIANTS["rust-command"]})
+    _git(project, "init", "-q")
+    _commit_all(project)
+    command = [sys.executable, "-m", "copier", "update", "--defaults"]
+    done = subprocess.run(command, cwd=project, check=True, capture_output=True, text=True)
+    told = done.stderr[done.stderr.index("Read `git status`") :]
+    assert "arc42" in told
+    assert not re.search(r"Python|uv\.lock|__init__", told)
+    assert "\n\n\n" not in told
+
+
 def test_an_update_takes_the_newest_release_and_not_what_came_after(
     template: Path, tmp_path: Path
 ) -> None:

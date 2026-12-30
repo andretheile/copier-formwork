@@ -8,45 +8,48 @@ _message_after_copy: |
     git add -A
     git commit -m "Initial commit from copier-formwork"
     git branch -M main
-  {% if integration_branch == 'dev' %}
+  {%- if integration_branch == 'dev' %}
     git checkout -b dev
-  {% endif %}
-  {% if language == 'python' %}
+  {%- endif %}
+  {%- if language == 'python' %}
     uv sync --extra dev
-  {% endif %}
-  {% if frontend == 'vite' %}
+  {%- endif %}
+  {%- if frontend == 'vite' %}
     {% if language == 'rust' %}just browser{% else %}uv run playwright install chromium{% endif %}
-  {% endif %}
+  {%- endif %}
     just check
-  {% if language == 'rust' %}
+  {%- if language == 'rust' %}
 
   The first `just check` writes the lock files. Commit them: CI{% if kind == 'service' %} and the image build{% else %} builds{% endif %} from them.
-  {% else %}
+  {%- else %}
 
   `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
-  {% endif %}
+  {%- endif %}
 
   `AGENTS.md` says how to work here, and how to replace the example. Push `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} once to a new, empty repository. From then on, changes go into `{{ integration_branch }}` with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
 
-  In Python, CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
+  {%- if language == 'python' %}
 
-  In Python, `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+  CI and the image now install from `uv.lock`: `uv lock` writes it if you have none, and it has to be in git.
 
-  {% if language == 'python' and kind == 'service' %}
+  `just check` now checks types with `ty` and holds the borders between modules. Each class, method and function without `_` in front needs a docstring, and a package is used only through `__all__` in its `__init__.py`. `AGENTS.md` has the rules.
+  {%- endif %}
+  {%- if language == 'python' and kind == 'service' %}
+
   Since version 0.6.0 only an agent comes with `registry.py` and `tools/`. A service from before still has them, and `just check` fails until you decide. If you do not use them:
 
     git rm -r src/{{ package_name }}/registry.py src/{{ package_name }}/tools tests/test_registry.py tests/test_tool_echo.py
 
   If you do, add `"tools"` to `GROUPS` in `tests/test_microarchitecture.py`, and a line for them to chapter 5 of `docs/architecture/`.
-  {% endif %}
+  {%- endif %}
+  {%- if language == 'python' and database == 'postgres' %}
 
-  {% if language == 'python' and database == 'postgres' %}
   Since version 0.7.0 `adapters/storage/` takes the place of `adapters/postgres/`, and the files that came with that are gone. If you have tables of your own there, they can stay beside the new ones until you move them. Bring the folder back, then name it in `STORAGE` in `tests/test_microarchitecture.py` and in chapter 5 of `docs/architecture/`:
 
     git checkout HEAD -- src/{{ package_name }}/adapters/postgres
-  {% endif %}
+  {%- endif %}
 
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 

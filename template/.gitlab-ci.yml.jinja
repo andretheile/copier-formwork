@@ -24,7 +24,7 @@ workflow:
     # The lock files are committed, and fit what the project asks for.
     - cargo fetch --locked
 {%- if worker == 'python' %}
-    - uv sync --locked --directory workers/dates
+    - for worker in workers/*/; do uv sync --locked --directory $worker || exit 1; done
 {%- endif %}
 {%- else %}
   image: python:{{ python_version }}-slim-trixie

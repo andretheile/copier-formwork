@@ -359,6 +359,22 @@ def test_a_new_part_needs_its_line_in_the_architecture(
         run(project, "just", recipe)
 
 
+def test_a_new_worker_is_found_by_the_recipes(tmp_path: Path) -> None:
+    project = generate("rust-api", tmp_path)
+    worker = project / "workers" / "club-trips"
+    shutil.copytree(project / "workers" / "dates", worker)
+    addresses = ["$DATES_URL/health", "$CLUB_TRIPS_URL/health"]
+    answers = run(project, "just", "with-workers", "curl", "--fail-with-body", *addresses)
+    assert answers.count('{"status":"ok"}') == 2
+
+    (worker / "trips.py").write_text("import os\n", encoding="utf-8")
+    with pytest.raises(AssertionError, match="`os` imported but unused"):
+        run(project, "just", "lint")
+    (worker / "tests" / "test_trips.py").write_text("def test_trips():\n    assert 0\n", "utf-8")
+    with pytest.raises(AssertionError, match=r"FAILED tests/test_trips\.py"):
+        run(project, "just", "test")
+
+
 @pytest.mark.parametrize(
     "line",
     [

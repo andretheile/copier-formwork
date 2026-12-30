@@ -59,4 +59,7 @@ flowchart LR
 {%- endif %}
 {%- endif %}
 
-It speaks HTTP without encryption. On a server, put a proxy with a certificate in front of it. How to start it is in the [runbooks](../runbooks/README.md).
+How to start it is in the [runbooks](../runbooks/README.md). Two things are missing before it stands on a server:
+
+- **Encryption.** It speaks plain HTTP. Put a proxy with a certificate in front of it.
+- **A sign-in.** It asks nobody who they are, and its port is open to the whole network that the machine is in. Add one before it holds what not everybody may see.

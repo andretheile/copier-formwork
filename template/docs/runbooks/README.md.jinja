@@ -104,11 +104,13 @@ docker compose restart dates
 
 ## On a server
 
+It has no encryption and no sign-in. [Chapter 7](../architecture/07-deployment-view.md) says what to do about both first.
+
 ```bash
 docker compose up --build --detach
 ```
 
-It goes on when you leave, and starts again with the machine. The same command brings a newer version of the code. [Chapter 7](../architecture/07-deployment-view.md) says what has to stand in front of it.
+It goes on when you leave, and starts again with the machine. The same command brings a newer version of the code.
 {%- endif %}
 {%- if database != 'none' %}
 {%- set program = 'app' if language == 'rust' else 'api' %}

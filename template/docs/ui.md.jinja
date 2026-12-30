@@ -30,7 +30,7 @@ For everybody who changes what people see. Read it before, and look at the page 
 ## How it behaves
 
 - Where a row can be clicked, all of it can, and it shows that before the pointer is there.
-- A long list starts with its first entries and "Show more".
+- A long list starts with its first entries and "Show more", unless people need all of it at once, such as to search it.
 - While something loads, one placeholder has the shape of the result. "Nothing here" appears only when that is known.
 - A dialog does not open another one.
 - The tab or filter that a person chose is in the address, so that a reload and a shared link keep it.
@@ -40,5 +40,5 @@ For everybody who changes what people see. Read it before, and look at the page 
 
 - Use the component that is there, and change every page that has it in the same way.
 - Before a large redesign, draw about three options that differ in structure, and let the human choose one.
-- Look at a picture of the page in both widths before you show it. Then take away more.
+- Look at a picture of the page in both widths before you show it. While it runs, {% if language == 'rust' %}`cd e2e && npx playwright screenshot{% else %}`uv run playwright screenshot{% endif %} --viewport-size 375,667 http://127.0.0.1:{% if language == 'rust' %}8000{% else %}8080{% endif %} /tmp/phone.png` takes one. Then take away more.
 - What leaves the page leaves the code too: its styles, its fields in the API, its tests.
