@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -78,6 +79,23 @@ def test_a_project_from_before_the_language_question_stays_in_python(
 
     assert _answers(project)["language"] == "python"
     assert (project / "pyproject.toml").is_file() and not (project / "Cargo.toml").exists()
+
+
+def test_a_python_project_that_has_grown_gets_a_part_in_rust(
+    template: Path, tmp_path: Path
+) -> None:
+    project = server.generate_project(tmp_path / "demo", ANSWERS)
+    _git(project, "init", "-q")
+    _commit_all(project)
+    assert not (project / "parts").exists()
+
+    run_update(project, data={"native": "rust"}, defaults=True, overwrite=True, quiet=True)
+
+    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    program = "from demo import closest; print(closest('adda', ['Ben', 'Ada']))"
+    command = ["uv", "run", "python", "-c", program]
+    done = subprocess.run(command, cwd=project, env=env, check=True, capture_output=True, text=True)
+    assert done.stdout == "Ada\n"
 
 
 def test_an_update_to_the_chapters_says_where_your_own_words_are(

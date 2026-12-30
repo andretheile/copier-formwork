@@ -1,0 +1,16 @@
+[project]
+name = "{{ project_name }}-area"
+version = "0.1.0"
+description = "How much ground outlines cover together."
+requires-python = ">={{ python_version }}"
+
+[build-system]
+requires = ["scikit-build-core>=1,<2", "nanobind>=3,<4"]
+build-backend = "scikit_build_core.build"
+
+[tool.scikit-build]
+wheel.py-api = "cp{{ python_version | replace('.', '') }}"
+
+[tool.uv]
+# uv builds the part again when one of these changes. Name what else it is built from here.
+cache-keys = [{ file = "pyproject.toml" }, { file = "CMakeLists.txt" }, { file = "src/**/*.?pp" }]

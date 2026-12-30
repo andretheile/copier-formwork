@@ -4,7 +4,7 @@ This repository is the Copier Formwork *template and wizard*, not a generated ap
 
 ## Commands
 
-- `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, Rust, npm and, once, `uv run playwright install chromium`
+- `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, Rust, a C++ compiler, npm and, once, `uv run playwright install chromium`
 - `just e2e` — the end-to-end tests; `just test` — the others, for a quick answer while you work
 - `just wizard` — localhost questionnaire on 127.0.0.1:8765
 - `uv run copier-formwork wizard --no-browser`

@@ -1,0 +1,13 @@
+[project]
+name = "{{ project_name }}-names"
+version = "0.1.0"
+description = "Which of the known names somebody meant."
+requires-python = ">={{ python_version }}"
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[tool.uv]
+# uv builds the part again when one of these changes. Name what else it is built from here.
+cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.*" }, { file = "*.pyi" }, { file = "src/**/*.rs" }]

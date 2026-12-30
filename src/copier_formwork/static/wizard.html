@@ -205,6 +205,7 @@
       integration_branch: "dev",
       frontend: "vite",
       database: "postgres",
+      native: "none",
       evals: "pytest",
     };
 
@@ -215,7 +216,7 @@
       const { step, destination, ...sent } = state;
       if (sent.kind !== "service") delete sent.frontend;
       if (sent.kind !== "service" || sent.language === "rust") delete sent.database;
-      if (sent.language === "rust") delete sent.evals;
+      if (sent.language === "rust") { delete sent.native; delete sent.evals; }
       return sent;
     }
 
@@ -276,6 +277,8 @@
         lines.push(`  src/${pkg}/agent.py`);
         lines.push(`  src/${pkg}/registry.py`);
       }
+      if (["rust", "both"].includes(state.native)) lines.push("  parts/names/src/lib.rs");
+      if (["cpp", "both"].includes(state.native)) lines.push("  parts/area/src/area.cpp");
       if (state.evals !== "off") lines.push("  tests/evals/");
       return lines.join("\n");
     }
@@ -326,7 +329,7 @@
             <p class="lede">This changes the layout, CI, and docs — not just a label.</p>
             <div class="cards two">
               ${card("language", "rust", "Rust", "Recommended. Fast, one small program to ship, and the compiler keeps each module behind its interface.")}
-              ${card("language", "python", "Python", "When the libraries you need are in Python, or for an AI agent.")}
+              ${card("language", "python", "Python", "When the libraries you need are in Python, or for an AI agent. What is too slow can be Rust or C++.")}
             </div>
             ${state.language === "rust" ? `
             <div class="cards three" style="margin-top:10px">
@@ -383,6 +386,12 @@
             <p class="lede">The defaults are enough. You can change them later with <code>copier update</code>.</p>
             `}
             <div class="row two">
+              <label class="field"><span>Parts in other languages</span>
+                <select id="native">
+                  ${[["none", "None"], ["rust", "Rust, for fast code of your own"], ["cpp", "C++, for a C++ library"], ["both", "Rust and C++"]]
+                    .map(([value, label]) => `<option value="${value}" ${state.native === value ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+              </label>
               <label class="field"><span>Evals</span>
                 <select id="evals">
                   <option value="off" ${state.evals === "off" ? "selected" : ""}>Off</option>
@@ -432,8 +441,10 @@
         state.project_name = name.value.trim() || state.project_name;
         state.destination = dest.value.trim() || `~/${state.project_name}`;
       }
-      const evals = $("panel").querySelector("#evals");
-      if (evals) state.evals = evals.value;
+      for (const name of ["native", "evals"]) {
+        const field = $("panel").querySelector(`#${name}`);
+        if (field) state[name] = field.value;
+      }
     }
 
     function escapeHtml(s) {

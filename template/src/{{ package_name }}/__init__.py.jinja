@@ -2,7 +2,13 @@
 
 {% if kind == 'service' %}from {{ package_name }}.domain.hello import hello
 {%- else %}from {{ package_name }}.hello import hello{% endif %}
+{%- if kind == 'package' and native in ['cpp', 'both'] %}
+from {{ package_name }}_area import covered
+{%- endif %}
+{%- if kind == 'package' and native in ['rust', 'both'] %}
+from {{ package_name }}_names import closest
+{%- endif %}
 
 __version__ = "0.1.0"
 
-__all__ = ["__version__", "hello"]
+__all__ = ["__version__", {% if kind == 'package' and native in ['rust', 'both'] %}"closest", {% endif %}{% if kind == 'package' and native in ['cpp', 'both'] %}"covered", {% endif %}"hello"]

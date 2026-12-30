@@ -39,6 +39,10 @@ uv sync --extra dev
 {% if frontend == 'vite' %}uv run playwright install chromium
 {% endif %}just check
 ```
+{%- if native != 'none' %}
+
+`uv` builds what is in `parts/`. For that you need {% if native in ['rust', 'both'] %}[Rust](https://rustup.rs) and {% endif %}a C++ compiler: `g++` on Linux{% if native in ['cpp', 'both'] %}, with `python3-dev` where Python is the system's own{% endif %}, Xcode's command line tools on macOS, Visual Studio's Build Tools on Windows.{% if native in ['rust', 'both'] %} Commit `parts/names/Cargo.lock`, which the first build writes.{% endif %}
+{%- endif %}
 {% if kind == 'service' %}
 The end-to-end tests in `just check` start the whole stack, so Docker must run.
 {% endif %}{% if kind == 'service' %}

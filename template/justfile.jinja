@@ -72,14 +72,29 @@ run:
 {%- else -%}
 set dotenv-load := false
 
-check:
+# The one gate. CI runs it too.
+check: lint
+    uv run pytest
+
+lint:
     uv run ruff format --check src tests
     uv run ruff check src tests
-    uv run pytest
+{%- if native in ['rust', 'both'] %}
+    for part in parts/*/Cargo.toml; do cargo fmt --check --manifest-path $part && uv run cargo clippy --manifest-path $part -- -D warnings || exit 1; done
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+    uv run clang-format --dry-run -Werror parts/*/src/*.cpp
+{%- endif %}
 
 fmt:
     uv run ruff format src tests
     uv run ruff check --fix src tests
+{%- if native in ['rust', 'both'] %}
+    for part in parts/*/Cargo.toml; do cargo fmt --manifest-path $part; done
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+    uv run clang-format -i parts/*/src/*.cpp
+{%- endif %}
 
 # The product as its user meets it. Part of `check`.
 e2e:

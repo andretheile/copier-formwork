@@ -53,10 +53,20 @@ VARIANTS: dict[str, dict[str, str]] = {
         "database": "none",
         "evals": "pytest",
     },
+    "service-mixed": {
+        "kind": "service",
+        "git_host": "gitlab",
+        "integration_branch": "main",
+        "frontend": "none",
+        "database": "none",
+        "native": "both",
+        "evals": "off",
+    },
     "library-github": {
         "kind": "package",
         "git_host": "github",
         "integration_branch": "main",
+        "native": "rust",
         "evals": "off",
         "description": "Long enough to break a line-length limit. " * 4,
     },
@@ -64,6 +74,7 @@ VARIANTS: dict[str, dict[str, str]] = {
         "kind": "package",
         "git_host": "gitlab",
         "integration_branch": "dev",
+        "native": "cpp",
         "evals": "pytest",
         "python_version": "3.13",
     },
@@ -75,6 +86,7 @@ VARIANTS: dict[str, dict[str, str]] = {
     },
     "agent-gitlab": {
         "kind": "agent",
+        "native": "both",
         "git_host": "gitlab",
         "integration_branch": "main",
         "evals": "off",
@@ -127,7 +139,9 @@ def _generate(name: str, tmp_path: Path) -> Path:
     """The variant, ready for its own checks."""
     answers = VARIANTS[name]
     rust, page = answers.get("language") == "rust", answers.get("frontend") == "vite"
-    for program in ["cargo"] * rust + ["npm"] * (rust and page):
+    native = {"rust": ["cargo"], "cpp": ["g++"], "both": ["cargo", "g++"]}
+    parts = native.get(answers.get("native", "none"), [])
+    for program in ["cargo"] * rust + ["npm"] * (rust and page) + parts:
         if shutil.which(program) is None and not os.environ.get("CI"):
             pytest.skip(f"{program} is not installed")
     project = generate_project(tmp_path / name, {**answers, "project_name": name})
@@ -278,6 +292,25 @@ def test_the_compiler_keeps_a_rust_module_behind_its_interface(
     module.write_text(module.read_text(encoding="utf-8") + f"\n{line}\n", encoding="utf-8")
     with pytest.raises(AssertionError, match=complaint):
         _run(project, "just", "lint")
+
+
+@pytest.mark.parametrize(
+    ("name", "file", "good", "bad"),
+    [
+        ("library-github", "parts/names/src/lib.rs", "x != y", "x == y"),
+        ("library-gitlab", "parts/area/src/area.cpp", "return c2::Area(", "return -c2::Area("),
+    ],
+)
+def test_a_change_in_a_part_reaches_the_python_that_uses_it(
+    name: str, file: str, good: str, bad: str, tmp_path: Path
+) -> None:
+    project = _generate(name, tmp_path)
+    source = project / file
+    text = source.read_text(encoding="utf-8")
+    assert good in text
+    source.write_text(text.replace(good, bad), encoding="utf-8")
+    with pytest.raises(AssertionError, match=r"test_(names|area)\.py"):
+        _run(project, "just", "test")
 
 
 @pytest.fixture(scope="module")

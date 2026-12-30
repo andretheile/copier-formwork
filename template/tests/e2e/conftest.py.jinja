@@ -69,9 +69,9 @@ def run_installed(tmp_path_factory: pytest.TempPathFactory) -> Callable[..., str
         assert done.returncode == 0, f"{' '.join(command)}\n{done.stdout}{done.stderr}"
         return done.stdout
 
-    run("uv", "build", "--quiet", "--wheel", "--out-dir", str(folder), cwd=ROOT)
-    package = str(next(folder.glob("*.whl")))
+    run("uv", "build", "--quiet", {% if native != 'none' %}"--all-packages", {% endif %}"--wheel", "--out-dir", str(folder), cwd=ROOT)
+    packages = [f"--with={wheel}" for wheel in folder.glob("*.whl")]
     return lambda *command: run(
-        "uv", "run", "--quiet", "--isolated", "--no-project", "--with", package, *command
+        "uv", "run", "--quiet", "--isolated", "--no-project", *packages, *command
     )
 {%- endif %}

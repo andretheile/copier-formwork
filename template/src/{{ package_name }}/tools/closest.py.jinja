@@ -1,0 +1,7 @@
+from {{ package_name }}_names import closest as nearest
+
+
+def closest(text: str) -> str:
+    """`Adda Ben Ada` asks which of Ben and Ada was meant by Adda."""
+    name, *known = text.split()
+    return nearest(name, known) or "no name is known"

@@ -1,0 +1,34 @@
+import math
+
+import pytest
+
+from {{ package_name }}_area import covered
+
+SQUARE = [(0, 0), (2, 0), (2, 2), (0, 2)]
+RIGHT_HALF_OVER_IT = [(1, 0), (3, 0), (3, 2), (1, 2)]
+CROSSED = [(0, 0), (2, 2), (2, 0), (0, 2)]
+
+
+@pytest.mark.parametrize(
+    ("outlines", "area"),
+    [
+        ([SQUARE], 4),
+        ([SQUARE, SQUARE], 4),
+        ([SQUARE, RIGHT_HALF_OVER_IT], 6),
+        # In the other direction.
+        ([SQUARE, RIGHT_HALF_OVER_IT[::-1]], 6),
+        ([CROSSED], 2),
+        ([CROSSED, SQUARE], 4),
+        # Too few corners to cover anything.
+        ([[(0, 0), (1, 1)], []], 0),
+        ([], 0),
+    ],
+)
+def test_ground_counts_once(outlines: list[list[tuple[float, float]]], area: float) -> None:
+    assert covered(outlines) == pytest.approx(area)
+
+
+@pytest.mark.parametrize("corner", [(math.nan, 0), (0, math.inf), (1e7, 0)])
+def test_a_corner_that_cannot_be_counted_with_is_refused(corner: tuple[float, float]) -> None:
+    with pytest.raises(ValueError, match="1000000"):
+        covered([[(0, 0), corner, (1, 1)]])

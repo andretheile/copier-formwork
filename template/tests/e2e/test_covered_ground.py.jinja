@@ -1,0 +1,40 @@
+{%- if kind == 'service' -%}
+import httpx
+
+SHEET = [[0, 0], [2, 0], [2, 1], [0, 1]]
+HALF_OVER_IT = [[1, 0], [3, 0], [3, 1], [1, 1]]
+
+
+def test_a_client_learns_what_two_sheets_cover(address: str) -> None:
+    shapes = {"outlines": [SHEET, HALF_OVER_IT]}
+    response = httpx.post(f"{address}{% if frontend == 'vite' %}/api{% endif %}/covered", json=shapes)
+    assert response.json() == {"area": 3}
+
+
+def test_a_client_is_told_what_is_wrong_with_a_corner(address: str) -> None:
+    shapes = {"outlines": [[[0, 0], [1e9, 0], [0, 1]]]}
+    response = httpx.post(f"{address}{% if frontend == 'vite' %}/api{% endif %}/covered", json=shapes)
+    assert response.status_code == 422
+    assert "1000000" in response.json()["detail"]
+{%- elif kind == 'agent' -%}
+from collections.abc import Callable
+
+
+def test_a_person_learns_what_two_sheets_cover(run_installed: Callable[..., str]) -> None:
+    sheets = "[[[0, 0], [2, 0], [2, 1], [0, 1]], [[1, 0], [3, 0], [3, 1], [1, 1]]]"
+    assert run_installed("python", "-m", "{{ package_name }}", f"covered: {sheets}") == "3\n"
+{%- else -%}
+from collections.abc import Callable
+
+PROGRAM = """
+from {{ package_name }} import covered
+
+sheet = [(0, 0), (2, 0), (2, 1), (0, 1)]
+half_over_it = [(1, 0), (3, 0), (3, 1), (1, 1)]
+print(covered([sheet, half_over_it]))
+"""
+
+
+def test_a_program_learns_what_two_sheets_cover(run_installed: Callable[..., str]) -> None:
+    assert run_installed("python", "-c", PROGRAM) == "3.0\n"
+{%- endif %}

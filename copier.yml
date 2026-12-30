@@ -18,6 +18,9 @@ _message_after_copy: |
   {% if language == 'rust' %}
 
   The first `just check` writes the lock files. Commit them: CI and the image build from them.
+  {% elif native in ['rust', 'both'] %}
+
+  The first `just check` writes `parts/names/Cargo.lock`. Commit it: the image builds from it.
   {% endif %}
 
   Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
@@ -105,6 +108,17 @@ database:
   default: "{% if kind == 'service' and language == 'python' %}postgres{% else %}none{% endif %}"
   when: "{{ kind == 'service' and language == 'python' }}"
 
+native:
+  type: str
+  help: A part in another language (Python only), for what Python is too slow for or only a C++ library can do.
+  choices:
+    "None — Python only": none
+    "Rust — for fast code of your own": rust
+    "C++ — for work that sits in a C++ library": cpp
+    "Rust and C++ — a part in each": both
+  default: none
+  when: "{{ language == 'python' }}"
+
 evals:
   type: str
   help: A folder for evaluation tests, run by `just eval`.
@@ -133,8 +147,22 @@ _exclude:
   - "{% if language != 'python' %}/src{% endif %}"
   - "{% if language != 'python' %}/tests{% endif %}"
   - "{% if language != 'rust' %}/Cargo.toml{% endif %}"
-  - "{% if language != 'rust' %}/rust-toolchain.toml{% endif %}"
-  - "{% if language != 'rust' %}/rustfmt.toml{% endif %}"
+  - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rust-toolchain.toml{% endif %}"
+  - "{% if language != 'rust' and native not in ['rust', 'both'] %}/rustfmt.toml{% endif %}"
+  - "{% if native not in ['cpp', 'both'] %}/.clang-format{% endif %}"
+  - "{% if native == 'none' %}/parts{% endif %}"
+  - "{% if native not in ['rust', 'both'] %}/parts/names{% endif %}"
+  - "{% if native not in ['cpp', 'both'] %}/parts/area{% endif %}"
+  - "{% if native not in ['rust', 'both'] %}/src/{{ package_name }}/adapters/http/names.py{% endif %}"
+  - "{% if native not in ['cpp', 'both'] %}/src/{{ package_name }}/adapters/http/area.py{% endif %}"
+  - "{% if native not in ['rust', 'both'] or kind != 'agent' %}/src/{{ package_name }}/tools/closest.py{% endif %}"
+  - "{% if native not in ['cpp', 'both'] or kind != 'agent' %}/src/{{ package_name }}/tools/covered.py{% endif %}"
+  - "{% if native not in ['rust', 'both'] or kind != 'agent' %}/tests/test_tool_closest.py{% endif %}"
+  - "{% if native not in ['cpp', 'both'] or kind != 'agent' %}/tests/test_tool_covered.py{% endif %}"
+  - "{% if native not in ['rust', 'both'] %}/tests/test_names.py{% endif %}"
+  - "{% if native not in ['cpp', 'both'] %}/tests/test_area.py{% endif %}"
+  - "{% if native not in ['rust', 'both'] %}/tests/e2e/test_meant_name.py{% endif %}"
+  - "{% if native not in ['cpp', 'both'] %}/tests/e2e/test_covered_ground.py{% endif %}"
   - "{% if language != 'rust' or kind != 'service' or git_host != 'github' %}/deny.toml{% endif %}"
   - "{% if language != 'rust' %}/crates{% endif %}"
   - "{% if kind != 'service' %}/crates/server{% endif %}"

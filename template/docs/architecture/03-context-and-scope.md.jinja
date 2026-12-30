@@ -23,8 +23,20 @@ flowchart LR
 | Person | {% if language == 'rust' %}Learn who pays whom{% else %}Be greeted by name{% endif %} | The page, in a browser |
 {%- endif %}
 | Another program | The same{% if frontend != 'vite' %} as a person would: {% if language == 'rust' %}who pays whom{% else %}a greeting by name{% endif %}{% endif %} | {% if language == 'rust' %}`POST /api/settle`, JSON{% else %}`GET /hello`, JSON{% endif %} |
+{%- if native in ['rust', 'both'] %}
+| Another program | Learn which known name somebody meant | `POST /closest`, JSON |
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+| Another program | Learn how much ground outlines cover together | `POST /covered`, JSON |
+{%- endif %}
 {%- elif kind == 'package' %}
 | Another program | {% if language == 'rust' %}Learn who pays whom{% else %}Greet by name{% endif %} | {% if language == 'rust' %}`settle::settle`{% else %}`{{ package_name }}.hello`{% endif %} |
+{%- if native in ['rust', 'both'] %}
+| Another program | Learn which known name somebody meant | `{{ package_name }}.closest` |
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+| Another program | Learn how much ground outlines cover together | `{{ package_name }}.covered` |
+{%- endif %}
 {%- elif kind == 'cli' %}
 | Person | Learn who pays whom | The expenses as JSON on standard input, the payments as lines on standard output |
 {%- else %}

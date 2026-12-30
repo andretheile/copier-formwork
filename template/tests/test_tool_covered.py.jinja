@@ -1,0 +1,5 @@
+from {{ package_name }}.tools.covered import covered
+
+
+def test_covered() -> None:
+    assert covered("[[[0, 0], [1, 0], [1, 1], [0, 1]]]") == "1"

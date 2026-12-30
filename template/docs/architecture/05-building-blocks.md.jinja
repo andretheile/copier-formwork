@@ -26,10 +26,28 @@ flowchart TB
   settings --> postgres["adapters/postgres"]
 {%- endif %}
   registry["registry.py"] --> tools["tools"]
+{%- if native in ['rust', 'both'] %}
+  http --> names["parts/names, in Rust"]
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+  http --> area["parts/area, in C++"]
+{%- endif %}
 {%- elif kind == 'agent' %}
   main["__main__.py"] --> agent["agent.py"] --> registry["registry.py"] --> tools["tools"]
+{%- if native in ['rust', 'both'] %}
+  tools --> names["parts/names, in Rust"]
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+  tools --> area["parts/area, in C++"]
+{%- endif %}
 {%- else %}
   package["{{ package_name }}"]
+{%- if native in ['rust', 'both'] %}
+  package --> names["parts/names, in Rust"]
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+  package --> area["parts/area, in C++"]
+{%- endif %}
 {%- endif %}
 ```
 
@@ -52,6 +70,12 @@ flowchart TB
 | `src/{{ package_name }}/adapters/postgres/` | What is stored | SQL, the driver and `DATABASE_URL` |
 {%- endif %}
 | `src/{{ package_name }}/tools/` | What an agent may do, listed in `registry.py` | How each tool does it |
+{%- if native in ['rust', 'both'] %}
+| `parts/names/` | Which of the known names somebody meant. In Rust, because it looks at every letter of every name | How the nearness of two names is counted |
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+| `parts/area/` | How much ground outlines cover together. In C++, because the library Clipper2 is | Clipper2, that it counts in whole numbers, and which way round an outline runs |
+{%- endif %}
 {%- if frontend == 'vite' %}
 | `frontend/` | The page | What people see and press. In it, `frontend/src/api.ts` hides the API's addresses |
 {%- endif %}
@@ -59,8 +83,20 @@ flowchart TB
 `api.py` puts these together, and `settings.py` reads what the operator set.
 {%- elif kind == 'agent' %}
 | `src/{{ package_name }}/tools/` | What the agent can do | How each tool does it |
+{%- if native in ['rust', 'both'] %}
+| `parts/names/` | Which of the known names somebody meant. In Rust, because it looks at every letter of every name | How the nearness of two names is counted |
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+| `parts/area/` | How much ground outlines cover together. In C++, because the library Clipper2 is | Clipper2, that it counts in whole numbers, and which way round an outline runs |
+{%- endif %}
 
 `agent.py` picks the tool, `registry.py` lists them, and `__main__.py` is the way in from a terminal.
 {%- else %}
 | `src/{{ package_name }}/` | The library. What `__init__.py` exports is its interface | Every other name in it |
+{%- if native in ['rust', 'both'] %}
+| `parts/names/` | Which of the known names somebody meant. In Rust, because it looks at every letter of every name | How the nearness of two names is counted |
+{%- endif %}
+{%- if native in ['cpp', 'both'] %}
+| `parts/area/` | How much ground outlines cover together. In C++, because the library Clipper2 is | Clipper2, that it counts in whole numbers, and which way round an outline runs |
+{%- endif %}
 {%- endif %}

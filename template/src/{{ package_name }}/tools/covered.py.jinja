@@ -1,0 +1,8 @@
+import json
+
+from {{ package_name }}_area import covered as area
+
+
+def covered(text: str) -> str:
+    """The area that outlines cover together. They are lists of corners, as JSON."""
+    return f"{area(json.loads(text)):g}"

@@ -42,6 +42,7 @@ def copier_answers(payload: dict[str, Any]) -> dict[str, Any]:
         data["database"] = "none"
     if data.get("language") == "rust":
         data["database"] = "none"
+        data["native"] = "none"
         data["evals"] = "off"
     return data
 
