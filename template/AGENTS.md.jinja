@@ -16,7 +16,7 @@ This file is the map for coding agents: Codex, Grok Build, Antigravity, GitHub C
 {%- endif %}
 
 {% else -%}
-- `just check` — format, lint, all tests: the one gate, here and in CI. A new check becomes part of it
+- `just check` — format, lint, types, all tests: the one gate, here and in CI. A new check becomes part of it
 - `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
 - `just test` — the other tests, for a quick answer while you work{% if database == 'postgres' %}. They get a Postgres of their own, in Docker{% endif %}
 - `just fmt` — format
@@ -52,7 +52,7 @@ These rules take their ideas from John Ousterhout's book *A Philosophy of Softwa
 {% else -%}
 - A file is a module, and its interface is every name without `_` in front. A folder is one too, and its interface is `__all__` in its `__init__.py`. `just check` refuses an import of anything else from outside.
 {%- if kind == 'service' %}
-- `domain/`, `adapters/` and `tools/` only group modules: each file or folder in them is one.
+- `domain/` and `adapters/` only group modules: each file or folder in them is one.
 {%- elif kind == 'agent' %}
 - `tools/` only groups modules: each file or folder in it is one.
 {%- endif %}
@@ -146,7 +146,7 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 - `parts/` — one folder for each part in {% if native == 'both' %}Rust or C++{% elif native == 'rust' %}Rust{% else %}C++{% endif %}. Each is a package of its own that `uv` builds
 {%- endif %}
 - `tests/e2e/` — the product as its user meets it. Start here
-- `tests/` — the other tests: rules with many cases, the borders between the parts above{% if kind != 'package' %}, registry{% endif %}
+- `tests/` — the other tests: rules with many cases, the borders between the parts above{% if kind == 'agent' %}, registry{% endif %}
 {% endif -%}
 - `docs/architecture/` — how it is built and why, in the chapters of [arc42](https://arc42.org). Diagrams stand only here, so that one place has to stay true
 - `docs/decisions/` — its chapter 9, one file for each decision. Do not edit an old one to match new code
@@ -177,7 +177,7 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% elif kind == 'service' -%}
 - Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a {% if language == 'rust' %}crate{% else %}module{% endif %} for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
 {% endif -%}
-{% if kind != 'package' and language == 'python' -%}
+{% if kind == 'agent' -%}
 - New tool → a file in `tools/`, its line in `registry.py`, which is the one list of tools, and `tests/test_tool_<name>.py`
 {% endif -%}
 {% if kind == 'service' -%}

@@ -64,11 +64,18 @@ def test_the_wizard_knows_no_other_questions() -> None:
     sent = set(re.findall(r'<input [^>]*\bname="(\w+)"', html)) - {"destination"}
     assert set(question_keys()) - sent == {
         "package_name",
-        "description",
         "python_version",
-        "author_name",
     }
     assert sent <= set(question_keys())
+
+
+@pytest.mark.parametrize(
+    ("kind", "has_evals"), [("service", False), ("package", False), ("agent", True)]
+)
+def test_evals_default_only_for_agent(kind: str, has_evals: bool, tmp_path: Path) -> None:
+    dest = tmp_path / f"demo-{kind}"
+    generate_project(dest, {"project_name": f"demo-{kind}", "language": "python", "kind": kind})
+    assert (dest / "tests" / "evals").is_dir() == has_evals
 
 
 def test_generate_service_gitlab(tmp_path: Path) -> None:
@@ -80,6 +87,10 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert (dest / "src" / "demo_svc" / "adapters" / "storage" / "storage.py").is_file()
     assert not (dest / "src" / "demo_svc" / "hello.py").exists()
     assert not (dest / "src" / "demo_svc" / "db.py").exists()
+    assert not (dest / "src" / "demo_svc" / "registry.py").exists()
+    assert not (dest / "src" / "demo_svc" / "tools").exists()
+    assert not (dest / "tests" / "test_registry.py").exists()
+    assert not (dest / "tests" / "test_tool_echo.py").exists()
     assert (dest / "docker-compose.yml").is_file()
     assert (dest / "Dockerfile").is_file()
     assert (dest / "frontend" / "src" / "api.ts").is_file()

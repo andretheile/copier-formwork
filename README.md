@@ -89,7 +89,7 @@ You were given this address to start a project. This page is enough for that.
 | `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
 | `database` | Only for a service. `sqlite`: one file, and enough while one program on one machine writes. `postgres`: when several write, or the machine does not keep its files. `none` | `sqlite` in Python, `none` in Rust |
 | `native` | Only in Python. `rust`: a part for fast code. `cpp`: a part for a C++ library. `both`, `none` | `none` |
-| `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` |
+| `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` for an agent, `off` otherwise |
 
 [copier.yml](copier.yml) also asks for `description`, `author_name` (`TODO` until you give one), and in Python `package_name` and `python_version`.
 

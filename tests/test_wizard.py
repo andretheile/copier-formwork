@@ -62,3 +62,14 @@ def test_another_site_cannot_write_to_this_disk(
     )
     assert response.status_code == status
     assert not target.exists()
+
+
+def test_generate_requires_json_content_type(tmp_path: Path) -> None:
+    target = tmp_path / "x"
+    response = _client().post(
+        "/api/generate",
+        content=f'{{"project_name": "x", "kind": "package", "destination": "{target}"}}',
+        headers={"Content-Type": "text/plain"},
+    )
+    assert response.status_code == 415
+    assert not target.exists()

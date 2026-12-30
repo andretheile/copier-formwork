@@ -30,7 +30,6 @@ flowchart TB
   api --> storage["adapters/storage"]
   http --> storage
 {%- endif %}
-  registry["registry.py"] --> tools["tools"]
 {%- if native in ['rust', 'both'] %}
   http --> names["parts/names, in Rust"]
 {%- endif %}
@@ -77,7 +76,6 @@ flowchart TB
 {%- if database != 'none' %}
 | `src/{{ package_name }}/adapters/storage/` | What is stored: the guest book | The database: which one it is, its driver, its SQL, its tables and how they change{% if database == 'sqlite' %}, and the threads that wait for it{% else %}, its connections, and what happens when it hangs{% endif %} |
 {%- endif %}
-| `src/{{ package_name }}/tools/` | What an agent may do, listed in `registry.py` | How each tool does it |
 {%- if native in ['rust', 'both'] %}
 | `parts/names/` | Which of the known names somebody meant. In Rust, because it looks at every letter of every name | How the nearness of two names is counted |
 {%- endif %}

@@ -83,6 +83,12 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ),
         ("agent-github", "src/{package}/__main__.py", "    print(run(query))", "    run(query)"),
         ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
+        (
+            "service-full",
+            "frontend/nginx.conf",
+            "try_files $uri =404;",
+            "try_files $uri /index.html;",
+        ),
         ("service-full", "frontend/src/style.css", "max-width: 40rem", "min-width: 40rem"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
         ("service-sqlite", "frontend/src/main.ts", ".then(show, ", ".then(() => {}, "),
@@ -129,7 +135,7 @@ def test_the_compiler_keeps_a_rust_module_behind_its_interface(
 
 # A module that has grown from a file to a folder: what it offers, and how it works that out.
 TRIPS = {
-    "__init__.py": 'from .money import split\n\n__all__ = ["split"]\n',
+    "__init__.py": 'from .money import split\n\n__all__: list[str] = ["split"]\n',
     "money.py": '''
 def split(cents: int, people: int) -> list[int]:
     """What each one pays. The first ones pay the cents that are left."""
@@ -187,6 +193,39 @@ def test_a_python_module_says_what_its_caller_needs_to_know(tmp_path: Path) -> N
     run(project, "just", "lint")
     module.write_text(f"{text}\n\ndef shallow() -> None:\n    pass\n", encoding="utf-8")
     with pytest.raises(AssertionError, match="Missing docstring in public function"):
+        run(project, "just", "lint")
+
+
+@pytest.mark.parametrize(
+    ("name", "file", "bad", "rule"),
+    [
+        (
+            "service-bare",
+            "src/service_bare/domain/hello.py",
+            "def _bad() -> str:\n    return 123\n",
+            "invalid-explicit-return",
+        ),
+        (
+            "library-github",
+            "tests/test_names.py",
+            'def _bad() -> None:\n    closest(123, ["Ada"])\n',
+            "invalid-argument-type",
+        ),
+        (
+            "library-gitlab",
+            "tests/test_area.py",
+            'def _bad() -> None:\n    covered("not outlines")\n',
+            "invalid-argument-type",
+        ),
+    ],
+)
+def test_ty_catches_type_errors_in_python_and_native_stubs(
+    name: str, file: str, bad: str, rule: str, tmp_path: Path
+) -> None:
+    project = generate(name, tmp_path)
+    target = project / file
+    target.write_text(target.read_text(encoding="utf-8") + f"\n\n{bad}", encoding="utf-8")
+    with pytest.raises(AssertionError, match=rule):
         run(project, "just", "lint")
 
 
