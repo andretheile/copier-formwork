@@ -58,14 +58,16 @@ _message_after_update: |
   {%- if language == 'python' and kind == 'service' %}
 
   The tests use `httpx2` in place of `httpx`, as FastAPI asks now. If your own code uses `httpx`, add it with `uv add httpx`.
-  {%- endif %}
-  {%- if language == 'python' and kind == 'service' %}
 
   Since version 0.9.2 the container cannot change its own files. What your code writes there belongs {% if database == 'sqlite' %}to `/data`, or {% endif %}to `/tmp`, which is empty after each start.
   {%- endif %}
   {%- if language == 'rust' and kind == 'service' %}
 
   Since version 0.9.2 `just check` refuses a library in a crate that must not have it, such as `axum` outside of `crates/server`. The list is in `crates/server/tests/borders.rs`.{% if git_host == 'github' %} It takes the place of `[bans]` in `deny.toml`, a part that nobody reads any more: move what you added to it, and delete the file if nothing else in it is yours.{% endif %}
+  {%- endif %}
+  {%- if kind == 'service' %}
+
+  Since version 0.9.3 each request leaves a line in the log, with its route and never its address, and Docker keeps the newest 100 MB. `docs/runbooks/README.md` shows one. {% if language == 'python' %}It takes the place of the line that uvicorn wrote.{% else %}Where a route of your own prints why it failed, it can add that to the line: `Reason` in `crates/server/src/log.rs` says how.{% endif %}
   {%- endif %}
   {%- if language == 'rust' and database == 'postgres' %}
 

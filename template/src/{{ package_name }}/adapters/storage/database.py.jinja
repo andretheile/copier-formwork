@@ -98,6 +98,7 @@ class Database:
             max_size=10,
             timeout=PATIENCE,
             open=False,
+            configure=_limit,
             # A connection can have died since its last use.
             check=AsyncConnectionPool.check_connection,
             # The one that takes `$1`, as SQLite does too.
@@ -128,7 +129,16 @@ class Database:
             return await cursor.fetchall() if cursor.description else []
 
 
+async def _limit(connection: AsyncConnection) -> None:
+    # Postgres ends a query by itself then, also when this program is gone.
+    limit = "SELECT set_config('statement_timeout', $1, false)"
+    await connection.execute(limit, (f"{PATIENCE}s",))
+    await connection.commit()
+
+
 async def _migrate(connection: AsyncConnection) -> None:
+    # A change to the tables may take as long as it needs.
+    await connection.execute("SET LOCAL statement_timeout = 0")
     # All of them or none, and only one program at a time. The number is any that nobody else uses.
     await connection.execute("SELECT pg_advisory_xact_lock(20261230)")
     await connection.execute("CREATE TABLE IF NOT EXISTS migration (name TEXT PRIMARY KEY)")

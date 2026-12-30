@@ -1,0 +1,32 @@
+//! What the log says about a request, from the built program: there is one log for all of it.
+
+use std::io::{BufRead as _, BufReader};
+use std::process::{Command, Stdio};
+
+#[test]
+fn the_log_holds_the_route_and_not_the_address() {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}"));
+{%- if database == 'sqlite' %}
+    program.env("DATABASE_URL", "sqlite::memory:");
+{%- endif %}
+    let mut program = program.env("PORT", "0").stdout(Stdio::piped()).spawn().unwrap();
+    let mut lines = BufReader::new(program.stdout.take().unwrap()).lines().map(Result::unwrap);
+    let address = lines.find_map(|line| line.strip_prefix("listening on ").map(str::to_owned)).unwrap();
+    for path in ["/api/health", "/groups/secret?word=secret"{% if database != 'none' %}, "/api/groups/secret"{% endif %}] {
+        // A 404 is an answer too.
+        let _ = ureq::get(format!("{address}{path}")).call();
+    }
+    program.kill().unwrap();
+    program.wait().unwrap();
+
+    let log: Vec<String> = lines.collect();
+{%- if database == 'none' %}
+    assert_eq!(log.len(), 1, "{log:#?}");
+{%- else %}
+    assert_eq!(log.len(), 2, "{log:#?}");
+{%- endif %}
+    assert!(log[0].contains("  INFO request method=GET path=* status=404 ms="), "{}", log[0]);
+{%- if database != 'none' %}
+    assert!(log[1].contains("  INFO request method=GET path=/api/groups/{group} status=200 ms="), "{}", log[1]);
+{%- endif %}
+}

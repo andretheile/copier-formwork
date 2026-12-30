@@ -457,6 +457,25 @@ def test_a_rule_cannot_reach_for_http_or_the_database(
         run(project, "just", "test")
 
 
+def test_a_second_worker_gets_a_crate_that_may_ask_it(tmp_path: Path) -> None:
+    project = generate("rust-api", tmp_path)
+    crate = project / "crates" / "trips"
+    shutil.copytree(project / "crates" / "dates", crate)
+    about = (crate / "Cargo.toml").read_text(encoding="utf-8")
+    (crate / "Cargo.toml").write_text(about.replace('"dates"', '"trips"'), encoding="utf-8")
+    look = ["cargo", "test", "--quiet", "--package", "server", "--test", "borders"]
+    with pytest.raises(
+        AssertionError, match="crates/trips uses `reqwest`, which only crates/dates"
+    ):
+        run(project, *look)
+
+    # As the guide says.
+    borders = project / "crates" / "server" / "tests" / "borders.rs"
+    text = borders.read_text(encoding="utf-8").replace('&["dates"]', '&["dates", "trips"]')
+    borders.write_text(text, encoding="utf-8")
+    run(project, *look)
+
+
 @pytest.mark.parametrize(
     "line",
     [

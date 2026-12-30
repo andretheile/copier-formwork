@@ -3,6 +3,7 @@
 use std::env;
 use std::io::{BufRead as _, BufReader};
 use std::process::{Child, Command, Stdio};
+use std::thread;
 
 use serde_json::{Value, json};
 {%- if database == 'sqlite' %}
@@ -30,9 +31,10 @@ impl Service {
 {%- else %}
         let mut program = Command::new(env!("CARGO_BIN_EXE_{{ project_name }}")).env("PORT", "0").stdout(Stdio::piped()).spawn().unwrap();
 {%- endif %}
-        let mut line = String::new();
-        BufReader::new(program.stdout.take().unwrap()).read_line(&mut line).unwrap();
-        let address = line.trim().strip_prefix("listening on ").expect("the program says where it listens").to_owned();
+        let mut printed = BufReader::new(program.stdout.take().unwrap()).lines().map(Result::unwrap);
+        let address = printed.find_map(|line| line.strip_prefix("listening on ").map(str::to_owned)).expect("the program says where it listens");
+        // The rest is its log. The program would wait if nobody took it.
+        thread::spawn(move || printed.for_each(drop));
         Self { address, program: Some(program) }
     }
 }

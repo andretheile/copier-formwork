@@ -65,7 +65,7 @@ export function App() {
       <form onSubmit={submit}>
 {%- endif %}
         <label>
-          Paid by <input name="payer" required />
+          Paid by <input name="payer" required pattern=".*\S.*" title="A name, not only spaces" />
         </label>
         <label>
           Amount <input name="amount" type="number" min="0.01" step="0.01" required />

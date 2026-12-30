@@ -2,8 +2,9 @@
 
 import { expect, test } from '@playwright/test'
 
-// Where it is the second of March already, and still the first in most other places.
-test.use({ timezoneId: 'Pacific/Auckland' })
+// Where it is the second of March already, and still the first in most other places. The browser speaks German, the
+// page does not.
+test.use({ timezoneId: 'Pacific/Auckland', locale: 'de-DE' })
 
 test('somebody says a day in their own words and learns which one it is', async ({ page }) => {
   await page.clock.setFixedTime('2026-03-01T20:00:00Z')
@@ -18,4 +19,8 @@ test('somebody says a day in their own words and learns which one it is', async 
 
   await find('banana')
   await expect(page.getByRole('status')).toHaveText('Nobody can tell which day “banana” is.')
+
+  // Nothing is asked, and the words are still there.
+  await find('  ')
+  await expect(page.locator('input[name=words]:invalid')).toHaveValue('  ')
 })

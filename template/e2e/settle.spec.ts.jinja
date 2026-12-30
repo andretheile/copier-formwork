@@ -68,3 +68,12 @@ test('nothing is cut off on a phone', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
 })
+
+test('a name of spaces is refused before it is sent', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Paid by').fill('  ')
+  await page.getByLabel('Amount').fill('30')
+  await page.getByLabel('Shared by').fill('Ada')
+  await page.getByRole('button', { name: 'Add expense' }).click()
+  await expect(page.locator('input[name=payer]:invalid')).toHaveValue('  ')
+})

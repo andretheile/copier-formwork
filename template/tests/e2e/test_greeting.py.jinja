@@ -42,8 +42,8 @@ def test_each_address_shows_the_page_and_what_is_missing_does_not(address: str) 
     front = httpx2.get(address, headers=as_a_person)
     assert front.headers["cache-control"] == "no-cache"
     assert httpx2.get(f"{address}/deep/link", headers=as_a_person).text == front.text
-    for missing in ("/assets/old.js", "/api/old"):
-        assert httpx2.get(address + missing).status_code == 404
+    for missing in ("/assets/old.js", "/api/old", "/api"):
+        assert httpx2.get(address + missing, headers=as_a_person).status_code == 404
 {%- elif kind == 'service' -%}
 import httpx2
 

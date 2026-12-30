@@ -1,7 +1,5 @@
 {%- set api = '/api' if frontend == 'vite' else '' -%}
-{%- if database != 'none' -%}
 import pytest
-{% endif -%}
 from fastapi.testclient import TestClient
 {%- if database == 'none' %}
 
@@ -21,6 +19,18 @@ def test_hello({% if database != 'none' %}client: TestClient{% endif %}) -> None
     response = client.get("{{ api }}/hello", params={"name": "formwork"})
     assert response.status_code == 200
     assert "hello" in response.json()["message"]
+
+
+def test_the_log_holds_the_route_and_not_what_was_asked(
+    {% if database != 'none' %}client: TestClient, {% endif %}caplog: pytest.LogCaptureFixture{% if database != 'none' %}
+{% else %},
+{% endif %}) -> None:
+    client.get("{{ api }}/health")
+    client.get("{{ api }}/hello", params={"name": "secret"})
+    client.get("{{ api }}/secret")
+    hello, nothing = caplog.messages
+    assert hello.startswith("request method=GET path={{ api }}/hello status=200 ms=")
+    assert nothing.startswith("request method=GET path=* status=404 ms=")
 
 
 def test_ready({% if database != 'none' %}client: TestClient{% endif %}) -> None:

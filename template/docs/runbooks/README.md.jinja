@@ -93,6 +93,30 @@ just run
 {%- endif %}
 {%- endif %}
 {%- endif %}
+{%- if kind == 'service' %}
+{%- set stored = language == 'rust' and database != 'none' %}
+
+## The log
+
+```bash
+docker compose logs {% if language == 'rust' %}app{% else %}api{% endif %}
+```
+
+Each request leaves a line: when, in UTC, what it asked for, how it was answered, and after how many milliseconds:
+
+```text
+2027-01-31T08:15:30.125Z  INFO request method={% if language == 'rust' and not stored %}POST{% else %}GET{% endif %} path={% if stored %}/api/groups/{group}{% elif language == 'rust' %}/api/settle{% elif frontend == 'vite' %}/api/hello{% else %}/hello{% endif %} status=200 ms=3
+```
+
+- `ERROR` means that the fault is on this side{% if language == 'python' %}. When the code broke off, `reason` names the error, and the lines after it say where{% elif database != 'none' or worker == 'python' %}, and `reason` says what it was{% endif %}.
+{%- if language == 'rust' %}
+- `request without an answer` means that whoever asked did not wait for it, or that the program broke off.
+{%- endif %}
+- `path` is the route and never the address, because many can read a log{% if stored %}, and whoever knows the name of a group can see it{% endif %}. `*` is {% if frontend == 'vite' %}the page and its files, or {% endif %}an address that nothing answers. A proxy in front may have a log of its own that holds all of it.
+- Whether it is well is asked every few seconds, so that has a line only when it is not.
+
+Docker keeps the newest 100 MB. `just run` prints the same lines.
+{%- endif %}
 {%- if worker == 'python' %}
 
 ## When the worker is away
