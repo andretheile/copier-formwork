@@ -10,7 +10,7 @@ Same rules as `AGENTS.md` (humans and coding agents share this story).
 {% if integration_branch == 'dev' %}4. Releases are a separate MR from `dev` into `main`.
 {% endif %}
 
-Do not push commits directly to `main` or `{{ integration_branch }}`.
+Do not push commits directly to `main`{% if integration_branch == 'dev' %} or `dev`{% endif %}.
 
 ## Checks
 

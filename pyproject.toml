@@ -16,6 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "copier>=9.6.0",
+    "pyyaml>=6.0",
     "starlette>=0.41.0",
     "uvicorn[standard]>=0.32.0",
 ]
@@ -31,6 +32,7 @@ copier-formwork = "copier_formwork.cli:main"
 dev = [
     "httpx>=0.27.0",
     "pytest>=8.0.0",
+    "rust-just>=1.40",
     "ruff>=0.7.0",
 ]
 

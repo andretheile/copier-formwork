@@ -18,19 +18,20 @@ jobs:
       - run: uv run ruff format --check src tests
       - run: uv run ruff check src tests
       - run: uv run pytest
+{%- if integration_branch == 'dev' %}
 
   target-branch:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Feature PRs must target {{ integration_branch }}
+      - name: Feature PRs must target dev
         env:
           BASE: {% raw %}${{ github.base_ref }}{% endraw %}
           HEAD: {% raw %}${{ github.head_ref }}{% endraw %}
         run: |
           set -euo pipefail
-          integration="{{ integration_branch }}"
-          if [ "$integration" = "dev" ] && [ "$BASE" = "main" ] && [ "$HEAD" != "dev" ]; then
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "dev" ]; then
             echo "Open this pull request against dev, not main (unless merging dev into main)."
             exit 1
           fi
+{%- endif %}

@@ -1,4 +1,4 @@
-stages: [check, gate]
+stages: [check{% if integration_branch == 'dev' %}, gate{% endif %}]
 
 check:
   stage: check
@@ -12,8 +12,9 @@ check:
     - uv run pytest
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "{{ integration_branch }}"
     - if: $CI_COMMIT_BRANCH == "main"
+{%- if integration_branch == 'dev' %}
+    - if: $CI_COMMIT_BRANCH == "dev"
 
 target-branch:
   stage: gate
@@ -21,10 +22,10 @@ target-branch:
   script:
     - |
       set -euo pipefail
-      integration="{{ integration_branch }}"
-      if [ "$integration" = "dev" ] && [ "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" = "main" ] && [ "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" != "dev" ]; then
+      if [ "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" = "main" ] && [ "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-}" != "dev" ]; then
         echo "Open this merge request against dev, not main (unless merging dev into main)."
         exit 1
       fi
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+{%- endif %}

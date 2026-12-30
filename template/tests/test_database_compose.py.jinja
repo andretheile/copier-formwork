@@ -7,5 +7,7 @@ def test_compose_runs_postgres_behind_the_api() -> None:
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "postgres:" in compose
     assert "DATABASE_URL" in compose
+    # The password is in this file, so the port is open to this computer only.
+    assert '"127.0.0.1:5432:5432"' in compose
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
     assert "DATABASE_URL=" in env_example

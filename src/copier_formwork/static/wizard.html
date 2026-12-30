@@ -131,16 +131,6 @@
       border-color: var(--accent);
       background: var(--accent-soft);
     }
-    details.advanced {
-      margin-top: 8px;
-      border-top: 1px solid var(--line);
-      padding-top: 14px;
-    }
-    details.advanced summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.9rem;
-    }
     .row { display: grid; gap: 12px; margin-top: 12px; }
     @media (min-width: 640px) {
       .row.two { grid-template-columns: 1fr 1fr; }
@@ -202,7 +192,8 @@
     <div class="panel" id="panel"></div>
   </div>
   <script>
-    const STEPS = ["Welcome", "Name", "Kind", "Git", "Runtime", "Preview", "Done"];
+    const TEMPLATE = "gh:andretheile/copier-formwork";
+    const STEPS = ["Welcome", "Name", "Kind", "Git", "Parts", "Preview", "Done"];
 
     const state = {
       step: 0,
@@ -211,12 +202,9 @@
       kind: "service",
       git_host: "gitlab",
       integration_branch: "dev",
-      runtime: "fastapi",
       frontend: "vite",
       database: "postgres",
-      orchestration: "none",
       evals: "pytest",
-      observability: "none",
     };
 
     const $ = (id) => document.getElementById(id);
@@ -263,24 +251,22 @@
         }
       } else {
         lines.push(`  src/${pkg}/agent.py`);
-        lines.push("  tests/evals/replay/");
+        lines.push(`  src/${pkg}/registry.py`);
       }
+      if (state.evals !== "off") lines.push("  tests/evals/");
       return lines.join("\n");
     }
 
     function answersYaml() {
       return [
-        `# Copier answers — keep this file; copier update needs it`,
+        `# Answers for: copier copy --data-file formwork-answers.yml ${TEMPLATE} <folder>`,
         `project_name: ${state.project_name}`,
         `kind: ${state.kind}`,
         `git_host: ${state.git_host}`,
         `integration_branch: ${state.integration_branch}`,
-        `runtime: ${state.kind === "package" ? "library" : state.runtime}`,
         `frontend: ${state.kind === "service" ? state.frontend : "none"}`,
         `database: ${state.kind === "service" ? state.database : "none"}`,
-        `orchestration: ${state.orchestration}`,
-        `evals: ${state.evals}`,
-        `observability: ${state.observability}`,
+        `evals: "${state.evals}"`,
       ].join("\n");
     }
 
@@ -323,7 +309,7 @@
             <div class="cards three">
               ${card("kind", "package", "Library", "An installable Python package. No HTTP server.")}
               ${card("kind", "service", "Service", "Modular API (domain + adapters), Compose, optional SPA and Postgres.")}
-              ${card("kind", "agent", "Agent", "A CLI or worker agent with a tool registry and eval replay.")}
+              ${card("kind", "agent", "Agent", "A CLI or worker with a tool registry.")}
             </div>`;
         case 3:
           return `
@@ -339,7 +325,7 @@
             </div>`;
         case 4:
           return `
-            <h2>How should it run?</h2>
+            <h2>What should come with it?</h2>
             ${state.kind === "service" ? `
             <p class="lede">The browser talks to FastAPI over HTTP. Postgres stays behind the API. Inside the API, domain stays off HTTP and SQL. Compose is how you run the set.</p>
             <p class="note">Recommended for a service: Vite SPA + Postgres in Compose. The frontend client is <code>frontend/src/api.ts</code>.</p>
@@ -352,52 +338,26 @@
               ${card("database", "none", "No database", "Stateless API. Add a store later in the backend only.")}
             </div>
             ` : `
-            <p class="lede">Recommended defaults are enough. Open Advanced only if you already know you need a specific stack.</p>
-            <p class="note">Recommended: FastAPI for a service, pytest only, no extra tracing. You can change this later with Copier updates.</p>
+            <p class="lede">The defaults are enough. You can change them later with <code>copier update</code>.</p>
             `}
-            <details class="advanced">
-              <summary>Advanced</summary>
-              <div class="row two">
-                <label class="field"><span>Runtime</span>
-                  <select id="runtime">
-                    <option value="library" ${state.runtime === "library" ? "selected" : ""}>Library only</option>
-                    <option value="fastapi" ${state.runtime === "fastapi" ? "selected" : ""}>FastAPI</option>
-                    <option value="cli" ${state.runtime === "cli" ? "selected" : ""}>CLI</option>
-                  </select>
-                </label>
-                <label class="field"><span>Orchestration</span>
-                  <select id="orchestration">
-                    <option value="none" ${state.orchestration === "none" ? "selected" : ""}>None (tools + code)</option>
-                    <option value="pydantic-ai" ${state.orchestration === "pydantic-ai" ? "selected" : ""}>Pydantic AI</option>
-                    <option value="langgraph" ${state.orchestration === "langgraph" ? "selected" : ""}>LangGraph</option>
-                  </select>
-                </label>
-                <label class="field"><span>Evals</span>
-                  <select id="evals">
-                    <option value="off" ${state.evals === "off" ? "selected" : ""}>Off</option>
-                    <option value="pytest" ${state.evals === "pytest" ? "selected" : ""}>Pytest only</option>
-                    <option value="replay" ${state.evals === "replay" ? "selected" : ""}>Replay + pytest</option>
-                  </select>
-                </label>
-                <label class="field"><span>Observability</span>
-                  <select id="observability">
-                    <option value="none" ${state.observability === "none" ? "selected" : ""}>None</option>
-                    <option value="otel" ${state.observability === "otel" ? "selected" : ""}>OpenTelemetry</option>
-                    <option value="langfuse" ${state.observability === "langfuse" ? "selected" : ""}>Langfuse</option>
-                  </select>
-                </label>
-              </div>
-            </details>`;
+            <div class="row two">
+              <label class="field"><span>Evals</span>
+                <select id="evals">
+                  <option value="off" ${state.evals === "off" ? "selected" : ""}>Off</option>
+                  <option value="pytest" ${state.evals === "pytest" ? "selected" : ""}>Folder for evaluation tests</option>
+                </select>
+              </label>
+            </div>`;
         case 5:
           return `
             <h2>This is what you will get</h2>
             <p class="lede">Same answers the CLI would write. Architecture mermaid lives under <code>docs/architecture/</code>, not in the README.</p>
             <pre class="preview">${escapeHtml(treePreview())}</pre>
-            <p class="note">After generate: <code>git init</code>, branch <code>dev</code>, then <code>just check</code>. Open an MR against ${state.integration_branch}.</p>`;
+            <p class="note">After generate: <code>git init</code>${state.integration_branch === "dev" ? ", branch <code>dev</code>" : ""}, then <code>just check</code>. Open an MR against ${state.integration_branch}.</p>`;
         case 6:
           return `
             <h2>Answers ready</h2>
-            <p class="lede">Download these and keep them as <code>.copier-answers.yml</code> so the project can be updated later.</p>
+            <p class="lede">Generate writes the project. The download is for running Copier yourself; its first line has the command.</p>
             <pre class="preview">${escapeHtml(answersYaml())}</pre>
             <p class="note warn" id="server-note"></p>`;
         default:
@@ -430,10 +390,8 @@
         state.project_name = name.value.trim() || state.project_name;
         state.destination = dest.value.trim() || `~/${state.project_name}`;
       }
-      ["runtime", "orchestration", "evals", "observability"].forEach((id) => {
-        const el = $("panel").querySelector("#" + id);
-        if (el) state[id] = el.value;
-      });
+      const evals = $("panel").querySelector("#evals");
+      if (evals) state.evals = evals.value;
     }
 
     function escapeHtml(s) {
@@ -460,7 +418,7 @@
       const blob = new Blob([answersYaml() + "\n"], { type: "text/yaml" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = ".copier-answers.yml";
+      a.download = "formwork-answers.yml";
       a.click();
       URL.revokeObjectURL(a.href);
     }
@@ -478,7 +436,8 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || res.statusText);
         $("panel").querySelector("#server-note").textContent =
-          "Created " + data.path + ". Next: git init, branch from " + state.integration_branch + ", uv sync --extra dev, just check. Open the folder in Cursor.";
+          "Created " + data.path + ". Next: git init, branch from " + state.integration_branch + ", uv sync --extra dev, just check." +
+          (data.updatable ? "" : " This install does not know its template version, so copier update will not work for the project.");
         btn.textContent = "Done";
       } catch (err) {
         $("panel").querySelector("#server-note").textContent = String(err.message || err);
@@ -511,7 +470,6 @@
         } else if (cardEl.dataset.group === "kind") {
           state.frontend = "vite";
           state.database = "postgres";
-          state.runtime = "fastapi";
         }
         paint();
         return;

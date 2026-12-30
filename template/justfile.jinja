@@ -11,9 +11,12 @@ fmt:
 
 test:
     uv run pytest -q
+{%- if evals != 'off' %}
 
+# Exit code 5 is pytest's "no tests collected": no evals yet is not a failure.
 eval:
-    uv run pytest tests/evals -q
+    uv run pytest tests/evals -q || [ $? -eq 5 ]
+{%- endif %}
 {% if kind == 'service' %}
 up:
     docker compose up --build

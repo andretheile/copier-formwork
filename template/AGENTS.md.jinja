@@ -43,12 +43,12 @@ If `just` is missing: `uv run ruff format --check src tests && uv run ruff check
 
 - Create `ARCHITECTURE.md` at the repo root
 - Put mermaid in `README.md` or this file
-- Push to `main` or `{{ integration_branch }}`
-- Open an MR/PR against `main` unless you are merging `dev` → `main`{% if integration_branch == 'main' %} (this repo integrates on main; still use a feature branch){% endif %}
-- Skip hooks, force-push shared branches, or commit `.env` / secrets
+- Push to `main`{% if integration_branch == 'dev' %} or `dev`{% endif %}; use a feature branch
+{% if integration_branch == 'dev' %}- Open an MR/PR against `main` unless you are merging `dev` → `main`
+{% endif %}- Skip hooks, force-push shared branches, or commit `.env` / secrets
 - Add a second tools/agents folder; extend the registry
 {% if kind == 'service' %}
-- Import `adapters` from `domain` (dependencies point inward)
+- Import anything of this project but `domain` from `domain` (dependencies point inward)
 - Put SQL or `DATABASE_URL` in HTTP adapters or the frontend
 - Add a new deployable microservice unless the human asked — grow a capability here first
 {% endif %}
