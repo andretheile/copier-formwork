@@ -39,9 +39,10 @@ uv sync --extra dev
 {% if frontend == 'vite' %}uv run playwright install chromium
 {% endif %}just check
 ```
-{%- if native != 'none' %}
 
-`uv` builds what is in `parts/`. For that you need {% if native in ['rust', 'both'] %}[Rust](https://rustup.rs) and {% endif %}a C++ compiler: `g++` on Linux{% if native in ['cpp', 'both'] %}, with `python3-dev` where Python is the system's own{% endif %}, Xcode's command line tools on macOS, Visual Studio's Build Tools on Windows.{% if native in ['rust', 'both'] %} Commit `parts/names/Cargo.lock`, which the first build writes.{% endif %}
+`uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.{%- if native != 'none' %}
+
+`uv` builds what is in `parts/`. For that you need {% if native in ['rust', 'both'] %}[Rust](https://rustup.rs) and {% endif %}a C++ compiler: `g++` on Linux{% if native in ['cpp', 'both'] %}, with `python3-dev` where Python is the system's own{% endif %}, Xcode's command line tools on macOS, Visual Studio's Build Tools on Windows.
 {%- endif %}
 {% if kind == 'service' %}
 The end-to-end tests in `just check` start the whole stack, so Docker must run.
@@ -69,3 +70,14 @@ just up
 {% endif %}
 {% endif %}
 {%- endif %}
+
+## When a scan finds something
+
+`just scan`{% if language == 'python' and kind == 'service' %} looks through the files and `just scan-image` into the built image{% if frontend == 'vite' %}s{% endif %}{% else %} looks through the files{% endif %}, with [Trivy](https://trivy.dev). CI does the same for each {% if git_host == 'github' %}pull request and every Monday{% else %}merge request. For a run every week, add one on GitLab under "Build > Pipeline schedules"{% endif %}. A finding does not block a merge: most became known after the code was written.
+
+- **A package:** `{% if language == 'rust' %}cargo update NAME{% else %}uv lock --upgrade-package NAME{% endif %}`, or raise it where it is asked for.
+{%- if kind == 'service' %}
+- **The system in an image:** build it again. If that is not enough, raise the version after `FROM` in the Dockerfile.
+{%- endif %}
+- **A secret:** make a new one where it came from, and end the old one. Git keeps what you delete.
+- **It does not concern this project:** a line in `.trivyignore`, with the reason and an end. `trivy.yaml` shows one.

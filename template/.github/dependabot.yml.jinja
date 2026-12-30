@@ -1,0 +1,14 @@
+# The workflows name each action by its commit, because a tag can be moved to other code. This keeps them current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: {{ integration_branch }}
+    schedule:
+      interval: weekly
+    # Time for others to notice a release that was made with a stolen account.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

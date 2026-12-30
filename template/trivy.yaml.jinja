@@ -1,0 +1,16 @@
+# What Trivy looks for with `just scan`{% if language == 'python' and kind == 'service' %} and `just scan-image`{% endif %}. An exception is a line in .trivyignore, with its reason and an end:
+#   # Only on Windows, and this runs on Linux.
+#   CVE-2026-12345 exp:2027-06-30
+exit-code: 1
+severity: [HIGH, CRITICAL]
+vulnerability:
+  # Without a fix there is nothing to do yet.
+  ignore-unfixed: true
+scan:
+  # Known holes in packages, secrets in files, mistakes in Dockerfiles.
+  scanners: [vuln, secret, misconfig]
+  # Git ignores these too.
+  skip-dirs: [.venv, "**/node_modules", "**/target", "**/dist"]
+  skip-files: [.env]
+  disable-telemetry: true
+  skip-version-check: true

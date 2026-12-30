@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 import time
@@ -12,6 +13,11 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _compile_dependencies_once(tmp_path_factory: pytest.TempPathFactory) -> None:
+    os.environ["CARGO_TARGET_DIR"] = str(tmp_path_factory.mktemp("target"))
 
 
 @pytest.fixture(scope="session")

@@ -16,4 +16,6 @@ Do not push commits directly to `main`{% if integration_branch == 'dev' %} or `d
 
 A change that a user can notice comes with an end-to-end test; they matter more than all other tests. How to write one is in `AGENTS.md` under Tests.
 
-Run `just check` locally. CI runs the same tools. Required checks must stay enabled on the host (protect `main`{% if integration_branch == 'dev' %} and `dev`{% endif %}; no direct push).
+Run `just check` locally. CI runs the same recipes, side by side. Protect `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} on the host: no direct push, and {% if git_host == 'github' %}the check `check` is required. It passes only when all others of its workflow did{% else %}"Pipelines must succeed" is on{% endif %}.
+
+The scans for known holes stand beside the gate and do not block. What to do when one finds something is in `docs/runbooks/`.

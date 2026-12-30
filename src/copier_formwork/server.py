@@ -25,9 +25,16 @@ LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
 def question_keys() -> list[str]:
-    """The questions of copier.yml; its other keys are settings and start with an underscore."""
+    """The questions of copier.yml.
+
+    A key with an underscore is a setting, and a question that is never asked is a constant.
+    """
     config = yaml.safe_load((template_root() / "copier.yml").read_text(encoding="utf-8"))
-    return [key for key in config if not key.startswith("_")]
+    return [
+        key
+        for key, question in config.items()
+        if not key.startswith("_") and question.get("when") is not False
+    ]
 
 
 def _wizard_html() -> Path:

@@ -1,25 +1,25 @@
 stages: [check{% if integration_branch == 'dev' %}, gate{% endif %}]
 
-check:
+# For each merge request, for each push to {% if integration_branch == 'dev' %}dev or {% endif %}main, and for a schedule: "Build > Pipeline schedules" on GitLab.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == "main"
+{%- if integration_branch == 'dev' %}
+    - if: $CI_COMMIT_BRANCH == "dev"
+{%- endif %}
+
+# What `just check` does one after the other, side by side: each recipe is a job of its own.
+.project:
   stage: check
 {%- if language == 'rust' %}
   image: rust:1.101.0-slim-trixie
   before_script:
-    - apt-get update -qq && apt-get install -yqq just{% if frontend == 'vite' %} nodejs npm{% endif %}
+    - apt-get update -qq && apt-get install -yqq just
     - rustup toolchain install
-  script:
     # The lock files are committed, and fit what the project asks for.
     - cargo fetch --locked
-{%- if frontend == 'vite' %}
-    - npm --prefix web ci && npm --prefix e2e ci
-    - (cd e2e && npx playwright install --with-deps --only-shell chromium)
-{%- endif %}
-    - just check
-{%- if frontend == 'vite' %}
-  artifacts:
-    when: on_failure
-    paths: [e2e/test-results/]
-{%- endif %}
 {%- else %}
   image: python:{{ python_version }}-slim-trixie
   before_script:
@@ -27,58 +27,91 @@ check:
     - apt-get update -qq && apt-get install -yqq g++{% if native in ['rust', 'both'] %} rustup{% endif %}
 {%- endif %}
     - pip install --quiet uv
-  script:
-    - uv sync --extra dev
-    - uvx --from rust-just just {% if kind == 'service' %}lint test{% else %}check{% endif %}
-{%- endif %}
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-{%- if integration_branch == 'dev' %}
-    - if: $CI_COMMIT_BRANCH == "dev"
+    # The lock file is committed, and fits what the project asks for.
+    - uv sync --locked --extra dev
 {%- endif %}
 {%- if kind == 'service' %}
 
-{%- if language == 'rust' %}
-
-# The image builds, starts and says that it is well. This job needs a runner that allows Docker in Docker.
-image:
+# For a job that needs Docker. Its runner has to allow Docker in Docker.
+.docker:
   stage: check
   image: docker:29-cli
   services: ["docker:29-dind"]
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
+{%- endif %}
+
+lint:
+  extends: .project
   script:
-    - docker compose up --build --wait
-{%- else %}
-# The end-to-end tests start the real stack, so this job needs a runner that allows Docker in Docker.
+    - {% if language == 'rust' %}just lint docs{% else %}uvx --from rust-just just lint{% endif %}
+
+test:
+  extends: .project
+  script:
+    - {% if language == 'python' %}uvx --from rust-just {% endif %}just test
+
 e2e:
-  stage: check
+{%- if language == 'python' and kind == 'service' %}
+  extends: .docker
   image: ubuntu:24.04
-  services: ["docker:29-dind"]
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
   before_script:
     - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx{% if native != 'none' %} g++ python3-dev{% if native in ['rust', 'both'] %} rustup{% endif %}{% endif %}
     - pipx install uv && export PATH="$PATH:/root/.local/bin"
-    - uv sync --extra dev
+    - uv sync --locked --extra dev
 {%- if frontend == 'vite' %}
     - uv run playwright install --with-deps chromium
 {%- endif %}
   script:
-    - uv run pytest tests/e2e
+    - uvx --from rust-just just e2e
   artifacts:
     when: on_failure
     paths: [test-results/]
+{%- else %}
+  extends: .project
+  script:
+{%- if frontend == 'vite' %}
+    - apt-get install -yqq nodejs npm
+    - npm --prefix web ci && npm --prefix e2e ci
+    - (cd e2e && npx playwright install --with-deps --only-shell chromium)
 {%- endif %}
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == "main"
-{%- if integration_branch == 'dev' %}
-    - if: $CI_COMMIT_BRANCH == "dev"
+    - {% if language == 'python' %}uvx --from rust-just {% endif %}just e2e
+{%- if frontend == 'vite' %}
+  artifacts:
+    when: on_failure
+    paths: [e2e/test-results/]
 {%- endif %}
+{%- endif %}
+{%- if language == 'rust' and kind == 'service' %}
+
+# The image builds, starts and says that it is well.
+image:
+  extends: .docker
+  script:
+    - docker compose up --build --wait
+{%- endif %}
+
+# Trivy, as trivy.yaml says. It warns and does not block: a hole that became known today is no fault of today's merge
+# request.
+scan:
+  stage: check
+  image:
+    name: {{ trivy }}
+    entrypoint: [""]
+  script:
+    - trivy fs .
+  allow_failure: true
+{%- if language == 'python' and kind == 'service' %}
+
+scan-image:
+  extends: .docker
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 just
+  script:
+    - just scan-image
+  allow_failure: true
 {%- endif %}
 {%- if integration_branch == 'dev' %}
 

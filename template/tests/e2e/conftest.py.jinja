@@ -37,7 +37,7 @@ def address() -> Iterator[str]:
         up = _compose("up", "--build", "--wait")
         log = _compose("logs", "--no-color").stdout
         assert up.returncode == 0, f"The product did not start.\n{up.stderr}\n{log}"
-        published = _compose("port", {% if frontend == 'vite' %}"web", "80"{% else %}"api", "8000"{% endif %}).stdout.strip()
+        published = _compose("port", {% if frontend == 'vite' %}"web", "8080"{% else %}"api", "8000"{% endif %}).stdout.strip()
         # Docker can run on another computer, as it does in GitLab's CI.
         host = urlsplit(os.environ.get("DOCKER_HOST", "")).hostname or "127.0.0.1"
         yield f"http://{host}:{published.rpartition(':')[2]}"

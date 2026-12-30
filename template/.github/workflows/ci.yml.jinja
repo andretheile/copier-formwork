@@ -6,44 +6,70 @@ on:
   push:
     branches: [{% if integration_branch == 'dev' %}dev, main{% else %}main{% endif %}]
 
+permissions:
+  contents: read
+
+# A newer push to a pull request stops the run for the older one.
+concurrency:
+  group: {% raw %}ci-${{ github.event.pull_request.number || github.sha }}{% endraw %}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  # What `just check` does one after the other, side by side: each recipe has a computer of its own.
+  recipe:
+    name: {% raw %}${{ matrix.recipe }}{% endraw %}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # One failure does not hide the others.
+      fail-fast: false
+      matrix:
+{%- if language == 'rust' %}
+        recipe: [lint docs, test, e2e{% if kind == 'service' %}, e2e-image{% endif %}]
+{%- else %}
+        recipe: [lint, test, e2e]
+{%- endif %}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 {%- if language == 'rust' %}
       - run: sudo apt-get update && sudo apt-get install --yes just
       - run: rustup toolchain install
+      # Keeps the crates of others compiled from one run to the next.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: {% raw %}${{ matrix.recipe }}{% endraw %}
       # The lock files are committed, and fit what the project asks for.
       - run: cargo fetch --locked
 {%- if frontend == 'vite' %}
-      - run: npm --prefix web ci && npm --prefix e2e ci
-      - run: just browser
+      - run: npm --prefix web ci && npm --prefix e2e ci && just browser
+        if: startsWith(matrix.recipe, 'e2e')
 {%- endif %}
-      - run: just check
-{%- if kind == 'service' %}
-      - run: just e2e-image
-{%- endif %}
+      - run: just {% raw %}${{ matrix.recipe }}{% endraw %}
 {%- if frontend == 'vite' %}
       # What the browser showed when an end-to-end test failed.
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && startsWith(matrix.recipe, 'e2e')
         with:
-          name: test-results
+          name: test-results-{% raw %}${{ matrix.recipe }}{% endraw %}
           path: e2e/test-results/
 {%- endif %}
 {%- else %}
-      - uses: astral-sh/setup-uv@v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "{{ python_version }}"
-      - run: uv sync --extra dev
+      # The lock file is committed, and fits what the project asks for.
+      - run: uv sync --locked --extra dev
 {%- if frontend == 'vite' %}
       - run: uv run playwright install --with-deps chromium
+        if: matrix.recipe == 'e2e'
 {%- endif %}
-      - run: uvx --from rust-just just check
+      - run: uvx --from rust-just just {% raw %}${{ matrix.recipe }}{% endraw %}
 {%- if kind == 'service' %}
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      # What an end-to-end test saw when it failed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && matrix.recipe == 'e2e'
         with:
           name: test-results
           path: test-results/
@@ -54,6 +80,7 @@ jobs:
   target-branch:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Feature PRs must target dev
         env:
@@ -66,3 +93,17 @@ jobs:
             exit 1
           fi
 {%- endif %}
+
+  # The one check to require on GitHub. It runs after a failure too: GitHub counts a skipped check as passed.
+  check:
+    needs: [recipe{% if integration_branch == 'dev' %}, target-branch{% endif %}]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Everything above passed
+        env:
+          RESULTS: {% raw %}${{ join(needs.*.result, ' ') }}{% endraw %}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" == success* && "$RESULTS" != *failure* && "$RESULTS" != *cancelled* ]]
