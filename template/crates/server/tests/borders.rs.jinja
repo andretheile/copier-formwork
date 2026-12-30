@@ -1,15 +1,15 @@
 //! A border that the compiler does not see: a library that belongs to one crate stays in it.
 
-/// The library, and the only crate that may use it. In another one it is a sign that a rule is about to mix with how it
+/// The library, and the only crates that may use it. In another one it is a sign that a rule is about to mix with how it
 /// is asked for or kept.
-const ONLY: &[(&str, &str)] = &[
+const ONLY: &[(&str, &[&str])] = &[
     // Add yours when a crate is there to hide a library.
-    ("axum", "server"),
+    ("axum", &["server"]),
 {%- if worker == 'python' %}
-    ("reqwest", "dates"),
+    ("reqwest", &["dates"]),
 {%- endif %}
 {%- if database != 'none' %}
-    ("sqlx", "storage"),
+    ("sqlx", &["storage"]),
 {%- endif %}
 ];
 
@@ -23,9 +23,9 @@ fn a_library_stays_in_the_crate_that_hides_it() {
     for part in workspace["packages"].as_array().unwrap() {
         let name = part["name"].as_str().unwrap();
         for used in part["dependencies"].as_array().unwrap() {
-            for (library, home) in ONLY {
-                if used["name"] == *library && name != *home {
-                    wrong.push(format!("crates/{name} uses `{library}`, which only crates/{home} may"));
+            for (library, homes) in ONLY {
+                if used["name"] == *library && !homes.contains(&name) {
+                    wrong.push(format!("crates/{name} uses `{library}`, which only crates/{} may", homes.join(" and crates/")));
                 }
             }
         }

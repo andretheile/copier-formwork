@@ -172,10 +172,21 @@ def _a_query_that_takes_too_long_ends(service: Service) -> None:
             line = f"ERROR request method=GET path={service.route} status=500 ms="
             assert re.search(re.escape(line) + r"\d+ reason=", service.log())
             assert run(service.project, *psql, "-c", waiting).strip() == "0"
+
+            # Also when the service is gone before the query.
+            with ThreadPoolExecutor(1) as people:
+                asked = people.submit(service.look)
+                time.sleep(1)
+                assert run(service.project, *psql, "-c", waiting).strip() == "1"
+                run(service.project, "docker", "compose", "kill", service.program)
+                assert asked.exception()
+            time.sleep(6)
+            assert run(service.project, *psql, "-c", waiting).strip() == "0"
         finally:
             end = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
             run(service.project, *psql, "-c", f"{end} WHERE wait_event = 'PgSleep'")
             holder.wait(timeout=10)
+    run(service.project, "docker", "compose", "up", "--wait")
 
 
 @pytest.mark.parametrize("name", ["service-sqlite", "service-bare"])

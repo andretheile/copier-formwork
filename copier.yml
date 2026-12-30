@@ -58,8 +58,6 @@ _message_after_update: |
   {%- if language == 'python' and kind == 'service' %}
 
   The tests use `httpx2` in place of `httpx`, as FastAPI asks now. If your own code uses `httpx`, add it with `uv add httpx`.
-  {%- endif %}
-  {%- if language == 'python' and kind == 'service' %}
 
   Since version 0.9.2 the container cannot change its own files. What your code writes there belongs {% if database == 'sqlite' %}to `/data`, or {% endif %}to `/tmp`, which is empty after each start.
   {%- endif %}

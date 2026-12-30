@@ -4,7 +4,8 @@ import { useActionState } from 'react'
 
 import { dayMeant } from './api'
 
-const inWords = (day: string) => new Date(`${day}T00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })
+// In the language of the page, whatever the browser speaks.
+const inWords = (day: string) => new Date(`${day}T00:00`).toLocaleDateString('en', { dateStyle: 'full' })
 
 export function Day() {
   const [{ words, answer }, ask, asking] = useActionState(
@@ -27,7 +28,7 @@ export function Day() {
         <label>
           Day in words{' '}
           {/* React empties the form afterwards. The words stay, for whoever has to try again. */}
-          <input name="words" defaultValue={words} placeholder="vor drei Tagen" maxLength={100} required />
+          <input name="words" defaultValue={words} placeholder="vor drei Tagen" maxLength={100} required pattern=".*\S.*" title="A day, not only spaces" />
         </label>
         <button disabled={asking}>Find day</button>
       </form>
