@@ -8,7 +8,8 @@ set(CMAKE_INSTALL_LIBDIR lib)
 set(CLIPPER2_UTILS OFF)
 set(CLIPPER2_EXAMPLES OFF)
 set(CLIPPER2_TESTS OFF)
-set(CLIPPER2_USINGZ OFF)
+# In the cache, where the library looks for this one.
+set(CLIPPER2_USINGZ OFF CACHE STRING "")
 FetchContent_Declare(
   clipper2
   URL https://github.com/AngusJohnson/Clipper2/archive/refs/tags/Clipper2_2.0.1.tar.gz

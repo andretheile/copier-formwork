@@ -155,7 +155,7 @@ def test_the_downloaded_answers_make_the_same_project(
 
     text = file.read_text(encoding="utf-8")
     line = re.findall(r"^# uvx (copier copy .*)$", text, re.M)[0]
-    here = line.replace("gh:andretheile/copier-formwork", str(template_root()))
+    here = line.replace("gh:andretheile/copier-formwork", template_root().as_posix())
     command = shlex.split(here.replace("<folder>", "project"))
     subprocess.run(
         [sys.executable, "-m", *command, "--vcs-ref", "HEAD"],

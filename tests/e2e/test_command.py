@@ -22,13 +22,13 @@ ROWS = re.findall(r"^\| `(\w+)` \| (.+) \| (`[\w-]+`.*) \|$", README, re.M)
 
 def test_an_agent_follows_the_readme_and_gets_a_project_that_holds(tmp_path: Path) -> None:
     (line,) = re.findall(r"^ *uvx (copier copy --defaults .*)$", README, re.M)
-    here = line.replace("gh:andretheile/copier-formwork", str(template_root()))
+    here = line.replace("gh:andretheile/copier-formwork", template_root().as_posix())
     command = [sys.executable, "-m", *shlex.split(here), "--vcs-ref", "HEAD"]
     made = subprocess.run(
         command, cwd=tmp_path, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False
     )
     assert made.returncode == 0, made.stderr
-    steps = re.findall(r"^  (\w.*)$", made.stderr.split("Next:")[1], re.M)
+    steps = re.findall(r"^  (\w.*)$", made.stderr.split("Formwork is up.")[1], re.M)
     assert steps[-1] == "just check"
     run_steps(tmp_path, "\n".join(steps))
 
