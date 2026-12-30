@@ -54,7 +54,7 @@ docs:
 {%- if frontend == 'vite' %}
 e2e: page
     cd e2e && npm install --no-audit --no-fund
-    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}DATABASE_URL="sqlite:$(mktemp -d)/e2e.db" {% endif %}{% if worker == 'python' %}just with-workers {% endif %}npm --prefix e2e test
+    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}mkdir -p target && DATABASE_URL="sqlite:$(mktemp -d target/e2e-XXXXXX)/e2e.db" {% endif %}{% if worker == 'python' %}just with-workers {% endif %}npm --prefix e2e test
 {%- elif kind == 'service' %}
 e2e:
     {% if database == 'postgres' %}just with-postgres {% endif %}{% if worker == 'python' %}just with-workers {% endif %}cargo test --package server --test e2e

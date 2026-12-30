@@ -72,7 +72,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --extra dev
       - run: uv run playwright install --only-shell chromium
-      - run: uv run pytest -k "first_project or test_generate or test_wizard or its_own_checks" --splits ${{ strategy.job-total }} --group ${{ matrix.group }} --splitting-algorithm least_duration --durations 0 --durations-min 5
+      - run: uv run pytest -k "first_project or test_command or test_generate or test_wizard or its_own_checks" --splits ${{ strategy.job-total }} --group ${{ matrix.group }} --splitting-algorithm least_duration --durations 0 --durations-min 5
 
   # The one check to require on GitHub. It runs after a failure too: GitHub counts a skipped check as passed.
   check:

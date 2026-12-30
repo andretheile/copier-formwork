@@ -31,8 +31,8 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     project = generate(name, tmp_path)
     rust = answers.get("language") == "rust"
     if answers["kind"] == "service" and not docker_runs():
-        without = rust and answers["database"] != "postgres"
-        run(project, "just", "check" if without else "lint" if rust else "test")
+        without = "lint" if answers["database"] == "postgres" else "check" if rust else "test"
+        run(project, "just", without)
         pytest.skip("Docker is not running: no end-to-end test of the image")
     # A password of one's own, where Compose reads it, holds for the recipes too.
     password = "DB_PASSWORD=a1b2c3\n"

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Browser, Page, expect
-from projects import run, run_steps
+from projects import docker_runs, run, run_steps
 
 from copier_formwork.paths import template_root
 
@@ -71,7 +71,10 @@ def test_a_person_answers_the_wizard_and_gets_a_project_that_holds(
     assert "Ada Lovelace" in (target / "NOTICE").read_text(encoding="utf-8")
     crates = {crate.name for crate in target.glob("crates/*/")}
     assert ({"area", "dates"} <= crates) == ((language, kind) == ("Rust", "Service"))
-    run_steps(tmp_path, page.locator("pre").inner_text())
+    steps = page.locator("pre").inner_text()
+    if (language, kind) == ("Python", "Service") and not docker_runs():
+        steps = steps.replace("just check", "just lint test")
+    run_steps(tmp_path, steps)
     assert run(target, "git", "branch", "--show-current").strip() == branch
     run(target, "git", "rev-parse", "main")
 
