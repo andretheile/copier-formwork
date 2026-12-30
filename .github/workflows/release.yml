@@ -1,0 +1,31 @@
+name: Release
+
+# Copier takes the newest tag for the newest version of the template: `copier copy` and `copier update` fetch that one.
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Release the version in pyproject.toml, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          if gh release view "$tag" > /dev/null; then
+            echo "$tag is out already."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --generate-notes
+          fi

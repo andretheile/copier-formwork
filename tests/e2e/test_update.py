@@ -121,6 +121,27 @@ def test_an_update_to_the_chapters_says_where_your_own_words_are(
     assert "A worker sends the mail." in _git(project, *told.split()[1:])
 
 
+def test_an_update_takes_the_newest_release_and_not_what_came_after(
+    template: Path, tmp_path: Path
+) -> None:
+    """Also for a project from before the first release, whose answers name a bare commit."""
+    project = server.generate_project(tmp_path / "demo", ANSWERS)
+    _git(project, "init", "-q")
+    _commit_all(project)
+    for rule, tag in [("Released.", "v0.2.0"), ("Not released yet.", None)]:
+        rules = template / "template" / "CONTRIBUTING.md.jinja"
+        rules.write_text(rules.read_text(encoding="utf-8") + f"\n{rule}\n", encoding="utf-8")
+        _commit_all(template)
+        if tag:
+            _git(template, "tag", tag)
+
+    run_update(project, defaults=True, overwrite=True, quiet=True)
+
+    text = (project / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "Released." in text and "Not released yet." not in text
+    assert _answers(project)["_commit"] == "v0.2.0"
+
+
 def test_an_update_brings_the_template_change_and_keeps_the_project_change(
     template: Path, tmp_path: Path
 ) -> None:
