@@ -70,7 +70,7 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     environment:
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-{% if frontend != 'vite' %}http://localhost:5173,http://localhost:8080{% endif %}}
       {%- if database == 'postgres' %}
       DATABASE_URL: postgresql://app:${DB_PASSWORD:-app}@db:5432/{{ package_name }}
       {%- elif database == 'sqlite' %}
@@ -83,26 +83,11 @@ services:
         condition: service_healthy
     {%- endif %}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/ready')"]
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000{% if frontend == 'vite' %}/api{% endif %}/ready')"]
       interval: 2s
       timeout: 5s
       retries: 15
     restart: unless-stopped
-{% if frontend == 'vite' %}
-  web:
-    build: ./frontend
-    ports:
-      - "${WEB_PORT:-8080}:8080"
-    depends_on:
-      api:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/"]
-      interval: 2s
-      timeout: 5s
-      retries: 15
-    restart: unless-stopped
-{% endif %}
 {% if database == 'postgres' %}
   db:
     image: postgres:16-alpine

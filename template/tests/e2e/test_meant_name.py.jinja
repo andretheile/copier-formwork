@@ -1,10 +1,10 @@
 {%- if kind == 'service' -%}
-import httpx
+import httpx2
 
 
 def test_a_client_learns_which_name_was_meant(address: str) -> None:
     question = {"name": "adda", "known": ["Ben", "Ada", "Cy"]}
-    response = httpx.post(f"{address}{% if frontend == 'vite' %}/api{% endif %}/closest", json=question)
+    response = httpx2.post(f"{address}{% if frontend == 'vite' %}/api{% endif %}/closest", json=question)
     assert response.json() == {"name": "Ada"}
 {%- elif kind == 'agent' -%}
 from collections.abc import Callable

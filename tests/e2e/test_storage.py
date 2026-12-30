@@ -19,7 +19,8 @@ class Service:
     def __init__(self, project: Path, address: str) -> None:
         self.project = project
         self._rust = (project / "Cargo.toml").exists()
-        self._address = f"{address}/api" if self._rust else address
+        api_only = not (self._rust or (project / "frontend").exists())
+        self._address = address if api_only else f"{address}/api"
 
     def ask(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
         """What it answers to a request, or to a body that is sent to it."""

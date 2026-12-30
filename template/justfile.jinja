@@ -208,6 +208,10 @@ fmt:
 
 # The product as its user meets it. Part of `check`.
 e2e:
+{%- if frontend == 'vite' %}
+    # The image is built from this lock file.
+    npm --prefix frontend install --package-lock-only --no-audit --no-fund
+{%- endif %}
     uv run pytest tests/e2e
 
 # The other tests, for a quick answer while you work.
@@ -248,18 +252,28 @@ eval:
 up:
     docker compose up --build
 
+{% if frontend == 'vite' -%}
+# The API and its page on http://127.0.0.1:8000. A change to the API is there at once, one to the page with the next start.
+{%- if database == 'postgres' %}
+# Its Postgres runs in Docker and keeps what is stored.
+{%- endif %}
+{%- else -%}
 # The API on http://127.0.0.1:8000, new with each change you save.{% if database == 'postgres' %} Its Postgres runs in Docker and keeps what is stored.{% endif %}
-run:
+{%- endif %}
+run:{% if frontend == 'vite' %} page{% endif %}
 {%- if database == 'postgres' %}
     docker compose up --wait db
-    DATABASE_URL="postgresql://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/{{ package_name }}" uv run uvicorn {{ package_name }}.api:app --reload
+    DATABASE_URL="postgresql://app:${DB_PASSWORD:-app}@$(docker compose port db 5432)/{{ package_name }}" {% if frontend == 'vite' %}WEB_DIR=frontend/dist {% endif %}uv run uvicorn {{ package_name }}.api:app --reload
 {%- else %}
-    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}uv run uvicorn {{ package_name }}.api:app --reload
+    {% if database == 'sqlite' %}DATABASE_URL=sqlite:{{ project_name }}.db {% endif %}{% if frontend == 'vite' %}WEB_DIR=frontend/dist {% endif %}uv run uvicorn {{ package_name }}.api:app --reload
 {%- endif %}
 {% if frontend == 'vite' %}
-# The page, new with each change you save. It needs `just run` beside it.
+page:
+    npm --prefix frontend install --no-audit --no-fund
+    npm --prefix frontend run build
+
+# The page alone, new with each change you save. It needs `just run` beside it.
 web:
-    npm --prefix frontend install
     npm --prefix frontend run dev
 {% endif %}
 {% endif %}

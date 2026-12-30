@@ -1,13 +1,28 @@
 import os
+{%- if frontend == 'vite' %}
+from pathlib import Path
+{%- endif %}
 
 
 def cors_origins() -> list[str]:
-    """The addresses of pages that may call the API from a browser."""
+    """The addresses of {% if frontend == 'vite' %}other {% endif %}pages that may call the API from a browser."""
+{%- if frontend == 'vite' %}
+    raw = os.environ.get("CORS_ORIGINS", "")
+{%- else %}
     raw = os.environ.get(
         "CORS_ORIGINS",
         "http://localhost:5173,http://localhost:8080",
     )
+{%- endif %}
     return [part.strip() for part in raw.split(",") if part.strip()]
+{%- if frontend == 'vite' %}
+
+
+def web_dir() -> Path | None:
+    """The folder of the built page. Without it there is only the API."""
+    folder = os.environ.get("WEB_DIR")
+    return Path(folder) if folder else None
+{%- endif %}
 {%- if database != 'none' %}
 
 

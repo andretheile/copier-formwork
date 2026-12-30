@@ -87,7 +87,7 @@ VARIANTS: dict[str, dict[str, str]] = {
         "integration_branch": "dev",
         "native": "cpp",
         "evals": "pytest",
-        "python_version": "3.13",
+        "python_version": "3.12",
     },
     "agent-github": {
         "kind": "agent",
@@ -169,15 +169,25 @@ VARIANTS: dict[str, dict[str, str]] = {
 }
 
 
-def run(project: Path, *command: str) -> str:
-    """Run a command in the project as its developer would, without this repository's Python.
+def environment() -> dict[str, str]:
+    """That of a developer in a generated project, without this repository's Python.
 
     `uv run` names its venv in VIRTUAL_ENV, and CI pins its version in UV_PYTHON.
     """
     ours = {"VIRTUAL_ENV", "UV_PYTHON"}
-    env = {key: value for key, value in os.environ.items() if key not in ours}
+    return {key: value for key, value in os.environ.items() if key not in ours}
+
+
+def run(project: Path, *command: str) -> str:
+    """Run a command in the project as its developer would."""
     done = subprocess.run(
-        command, cwd=project, env=env, check=False, capture_output=True, text=True, timeout=600
+        command,
+        cwd=project,
+        env=environment(),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     output = done.stdout + done.stderr
     assert done.returncode == 0, f"{' '.join(command)}\n{output}"
@@ -192,7 +202,7 @@ def generate(name: str, tmp_path: Path) -> Path:
     parts = native.get(answers.get("native", "none"), [])
     # A part in Python gets CMake with its packages. Cargo takes the one of the system.
     parts += ["cmake"] * (rust and "g++" in parts)
-    for program in ["cargo"] * rust + ["npm"] * (rust and page) + parts:
+    for program in ["cargo"] * rust + ["npm"] * page + parts:
         if shutil.which(program) is None and not os.environ.get("CI"):
             pytest.skip(f"{program} is not installed")
     project = generate_project(tmp_path / name, {**answers, "project_name": name})
@@ -221,8 +231,9 @@ def in_docker(project: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[str]:
     # As the first `just check` does.
     if (project / "Cargo.toml").exists():
         run(project, "cargo", "generate-lockfile")
-    if (project / "web").exists():
-        run(project, "npm", "--prefix", "web", "install", "--package-lock-only")
+    for page in ("web", "frontend"):
+        if (project / page).exists():
+            run(project, "npm", "--prefix", page, "install", "--package-lock-only")
     for worker in project.glob("workers/*/"):
         run(worker, "uv", "lock")
     with socket.socket() as free:
@@ -231,8 +242,7 @@ def in_docker(project: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[str]:
     monkeypatch.setenv("COMPOSE_PROJECT_NAME", f"formwork-{port}")
     for name in ("PORT", "API_PORT"):
         monkeypatch.setenv(name, port)
-    for name in ("WEB_PORT", "DB_PORT"):
-        monkeypatch.setenv(name, "0")
+    monkeypatch.setenv("DB_PORT", "0")
     try:
         run(project, "docker", "compose", "up", "--build", "--wait")
         yield f"http://127.0.0.1:{port}"
@@ -253,7 +263,7 @@ def ask(address: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
 
 def run_steps(folder: Path, steps: str) -> None:
     """Runs commands one after the other in one shell, as somebody who pastes them."""
-    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    env = environment()
     env |= {f"GIT_{who}_NAME": "Test" for who in ("AUTHOR", "COMMITTER")}
     env |= {f"GIT_{who}_EMAIL": "test@example.com" for who in ("AUTHOR", "COMMITTER")}
     # The first branch of a git that nobody has set up.

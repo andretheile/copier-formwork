@@ -30,7 +30,7 @@ All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own R
 
 | | In Rust | In Python |
 |---|---|---|
-| **Service** | One program for the API, with a React page and SQLite or Postgres if you like | FastAPI, with a page and SQLite or Postgres if you like |
+| **Service** | One program for the API, with a React page and SQLite or Postgres if you like | FastAPI, with a React page and SQLite or Postgres if you like |
 | **Command** for the terminal | Yes | |
 | **Library** | A workspace of crates | An installable package |
 | **AI agent** | | A command with a registry of tools |
@@ -92,7 +92,7 @@ You were given this address to start a project. This page is enough for that.
 | `kind` | `service`: answers over HTTP. `cli`: a command, only in Rust. `package`: a library. `agent`: an AI agent, only in Python | `service` |
 | `git_host` | `github`, `gitlab` | `gitlab` |
 | `integration_branch` | `main`: every change is merged there, which is simpler. `dev`: changes collect there until a release | `dev` |
-| `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
+| `frontend` | Only for a service. `vite`: a React page in the browser. `none` | `vite` |
 | `database` | Only for a service. `sqlite`: one file, and enough while one program on one machine writes. `postgres`: when several write, or the machine does not keep its files. `none` | `sqlite` in Python, `none` in Rust |
 | `native` | `cpp`: a part for a C++ library. Only in Python: `rust`, a part for fast code, and `both`. `none` | `none` |
 | `worker` | Only for a service in Rust. `python`: a second program, for work that only a Python library can do. `none` | `none` |

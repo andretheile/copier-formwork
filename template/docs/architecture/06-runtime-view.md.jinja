@@ -125,7 +125,7 @@ sequenceDiagram
   participant domain
 {%- if frontend == 'vite' %}
   person->>frontend: a name
-  frontend->>http: GET /api/hello, which nginx passes on as /hello
+  frontend->>http: GET /api/hello
 {%- else %}
   program->>http: GET /hello
 {%- endif %}
@@ -154,7 +154,7 @@ sequenceDiagram
   participant domain
 {%- if frontend == 'vite' %}
   person->>frontend: a name
-  frontend->>http: POST /api/guests, which nginx passes on as /guests
+  frontend->>http: POST /api/guests
 {%- else %}
   program->>http: POST /guests
 {%- endif %}
@@ -171,12 +171,12 @@ sequenceDiagram
 {%- endif %}
 ```
 
-While one request waits for the database, the others go on. A route that waits is `async def`; one that only computes, such as `GET /hello`, is `def`, and FastAPI runs it in a thread.
+While one request waits for the database, the others go on. A route that waits is `async def`; one that only computes, such as `GET {% if frontend == 'vite' %}/api{% endif %}/hello`, is `def`, and FastAPI runs it in a thread.
 {%- endif %}
 
 ## It {% if database != 'none' %}starts, and {% endif %}is asked whether it is well
 
-{% if database != 'none' %}It opens the database and brings its tables up to date. When it cannot, it says why and ends, and Docker starts it again. {% endif %}`GET /health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `GET /ready` answers once all that it needs is there{% if database != 'none' %}, and asks the database each time{% endif %}.
+{% if database != 'none' %}It opens the database and brings its tables up to date. When it cannot, it says why and ends, and Docker starts it again. {% endif %}`GET {% if frontend == 'vite' %}/api{% endif %}/health` answers as long as the process lives, and asks nothing else, so that nobody restarts it because something beside it is down. `GET {% if frontend == 'vite' %}/api{% endif %}/ready` answers once all that it needs is there{% if database != 'none' %}, and asks the database each time{% endif %}.
 {%- elif kind == 'agent' -%}
 ## Somebody uses a tool
 

@@ -1,5 +1,5 @@
 {%- if frontend == 'vite' -%}
-import httpx
+import httpx2
 from playwright.sync_api import {% if database != 'none' %}Browser, {% endif %}Page, expect
 
 
@@ -37,15 +37,19 @@ def test_nothing_is_cut_off_on_a_phone(page: Page, address: str) -> None:
     assert page.evaluate("document.documentElement.scrollWidth") == 375
 
 
-def test_missing_assets_do_not_look_like_the_page(address: str) -> None:
-    assert httpx.get(f"{address}/assets/old.js").status_code == 404
-    assert httpx.get(address).headers.get("cache-control") == "no-cache"
+def test_each_address_shows_the_page_and_what_is_missing_does_not(address: str) -> None:
+    as_a_person = {"accept": "text/html"}
+    front = httpx2.get(address, headers=as_a_person)
+    assert front.headers["cache-control"] == "no-cache"
+    assert httpx2.get(f"{address}/deep/link", headers=as_a_person).text == front.text
+    for missing in ("/assets/old.js", "/api/old"):
+        assert httpx2.get(address + missing).status_code == 404
 {%- elif kind == 'service' -%}
-import httpx
+import httpx2
 
 
 def test_a_client_is_greeted_by_name(address: str) -> None:
-    response = httpx.get(f"{address}/hello", params={"name": "Ada"})
+    response = httpx2.get(f"{address}/hello", params={"name": "Ada"})
     assert response.status_code == 200
     assert response.json() == {"message": "hello, Ada"}
 {%- if database != 'none' %}
@@ -53,9 +57,9 @@ def test_a_client_is_greeted_by_name(address: str) -> None:
 
 def test_everybody_sees_who_was_here_before(address: str) -> None:
     for name in ("Ada", "Ben"):
-        response = httpx.post(f"{address}/guests", json={"name": name})
+        response = httpx2.post(f"{address}/guests", json={"name": name})
         assert response.json()["message"] == f"hello, {name}"
-    assert httpx.get(f"{address}/guests").json()["guests"] == ["Ada", "Ben"]
+    assert httpx2.get(f"{address}/guests").json()["guests"] == ["Ada", "Ben"]
 {%- endif %}
 {%- elif kind == 'agent' -%}
 from collections.abc import Callable

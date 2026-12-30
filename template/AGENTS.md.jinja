@@ -17,12 +17,12 @@ This file is the map for coding agents: Codex, Grok Build, Antigravity, GitHub C
 
 {% else -%}
 - `just check` — format, lint, types, all tests: the one gate, here and in CI. A new check becomes part of it
-- `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
+- `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %}, Node and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
 - `just test` — the other tests, for a quick answer while you work{% if database == 'postgres' %}. They get a Postgres of their own, in Docker{% endif %}
 - `just fmt` — format
 - `just scan` — known holes in packages, secrets in files, mistakes in Dockerfiles{% if images_to_scan %}; `just scan-image` looks into the built image{% if images_to_scan > 1 %}s{% endif %}{% endif %}. Needs Docker
 {%- if kind == 'service' %}
-- `just run` — the API on `http://127.0.0.1:8000`, new with each change{% if frontend == 'vite' %}. `just web` beside it does the same for the page{% endif %}
+- `just run` — the API on `http://127.0.0.1:8000`, new with each change{% if frontend == 'vite' %}, with the page as it was last built. `just web` beside it shows each change to the page at once{% endif %}
 - `just up` — all of it, in Docker
 {%- endif %}
 {%- if evals != 'off' %}
@@ -159,14 +159,14 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 {% endif -%}
 ## Layout
 {% if kind == 'service' %}
-- `src/{{ package_name }}/api.py` — composition root: {% if database != 'none' %}opens the storage, {% endif %}CORS, include routers. No route handlers
+- `src/{{ package_name }}/api.py` — composition root: {% if database != 'none' %}opens the storage, {% endif %}CORS, include routers{% if frontend == 'vite' %}, the built page{% endif %}. No route handlers
 - `src/{{ package_name }}/domain/` — product rules. Imports nothing else of this project, no FastAPI and no database driver, so that a rule can be tested and moved without them. All others may import it
 - `src/{{ package_name }}/adapters/http/` — HTTP only. Calls domain{% if database != 'none' %}{% if native != 'none' %},{% else %} and{% endif %} the storage{% endif %}{% if native != 'none' %} and the parts{% endif %}
 {%- if database != 'none' %}
 - `src/{{ package_name }}/adapters/storage/` — what is stored. The only place that knows the database, and `just check` refuses its driver anywhere else. `storage.py` says what the product does, such as `add`, and no SQL or row gets out. `database.py` is all that differs from one database to the other: so a switch stays in there
 {%- endif %}
 {%- if frontend == 'vite' %}
-- `frontend/` — browser app, served by nginx and not by FastAPI. Knows only the API, through `frontend/src/api.ts`. What stands here reaches every visitor, so no secret does
+- `frontend/` — the page, in React. `frontend/src/api.ts` is its only file that knows the API. What stands here reaches every visitor, so no secret does
 {%- endif %}
 {%- else %}
 - `src/{{ package_name }}/` — all runtime code

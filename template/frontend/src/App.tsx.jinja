@@ -1,0 +1,91 @@
+{% if database == 'none' -%}
+import { type SubmitEvent, useState } from "react";
+
+import { getHello } from "./api";
+
+export function App() {
+  const [answer, setAnswer] = useState("");
+
+  async function greet(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name"));
+    try {
+      setAnswer((await getHello(name)).message);
+    } catch {
+      setAnswer("No answer. Try again in a moment.");
+    }
+  }
+
+  return (
+    <main>
+      <h1>{{ project_name }}</h1>
+      <form onSubmit={greet}>
+        <label>
+          Name
+          <input name="name" autoComplete="given-name" required />
+        </label>
+        <button>Greet</button>
+      </form>
+      <p role="status">{answer}</p>
+    </main>
+  );
+}
+{%- else -%}
+import { type SubmitEvent, useEffect, useState } from "react";
+
+import { addGuest, getGuests } from "./api";
+
+export function App() {
+  const [answer, setAnswer] = useState("");
+  const [guests, setGuests] = useState<string[]>();
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    // Whoever is quick has signed the book before this comes back. Then theirs is the newer one.
+    getGuests().then((before) => setGuests((now) => now ?? before), () => setClosed(true));
+  }, []);
+
+  async function greet(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    try {
+      const { message, guests } = await addGuest(String(new FormData(form).get("name")));
+      setAnswer(message);
+      setGuests(guests);
+      form.reset();
+    } catch {
+      setAnswer("No answer. Try again in a moment.");
+    }
+  }
+
+  return (
+    <main>
+      <h1>{{ project_name }}</h1>
+      <form onSubmit={greet}>
+        <label>
+          Name
+          <input name="name" autoComplete="given-name" required maxLength={100} pattern=".*\S.*" title="A name, not only spaces" />
+        </label>
+        <button>Greet</button>
+      </form>
+      <p role="status">{answer}</p>
+      <h2>Guest book</h2>
+      {guests ? <Book guests={guests} /> : <p>{closed ? "The guest book cannot be read now. Try again in a moment." : "Looking who was here…"}</p>}
+    </main>
+  );
+}
+
+function Book({ guests }: { guests: string[] }) {
+  if (!guests.length) return <p>Nobody yet. Be the first: everybody who opens this page will see your name.</p>;
+  return (
+    <>
+      <p>Everybody who opens this page sees who was here.</p>
+      <ol>
+        {guests.map((name, nth) => (
+          <li key={nth}>{name}</li>
+        ))}
+      </ol>
+    </>
+  );
+}
+{%- endif %}

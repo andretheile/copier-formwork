@@ -23,7 +23,7 @@ _message_after_copy: |
   The first `just check` writes the lock files. Commit them: CI{% if kind == 'service' %} and the image build{% else %} builds{% endif %} from them.
   {%- else %}
 
-  `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
+  `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, {% if frontend != 'vite' %}and {% endif %}the first build `parts/names/Cargo.lock`{% endif %}{% if frontend == 'vite' %}, and the first `just check` `frontend/package-lock.json`{% endif %}. Commit {% if frontend == 'vite' and native in ['rust', 'both'] %}all three{% elif frontend == 'vite' or native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if frontend == 'vite' or native in ['rust', 'both'] %}them{% else %}it{% endif %}.
   {%- endif %}
 
   `AGENTS.md` says how to work here, and how to replace the example. Push `main`{% if integration_branch == 'dev' %} and `dev`{% endif %} once to a new, empty repository. From then on, changes go into `{{ integration_branch }}` with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
@@ -43,6 +43,21 @@ _message_after_update: |
     git rm -r src/{{ package_name }}/registry.py src/{{ package_name }}/tools tests/test_registry.py tests/test_tool_echo.py
 
   If you do, add `"tools"` to `GROUPS` in `tests/test_microarchitecture.py`, and a line for them to chapter 5 of `docs/architecture/`.
+  {%- endif %}
+  {%- if language == 'python' and frontend == 'vite' %}
+
+  Since version 0.9.0 FastAPI serves the page too, so `nginx` and its image are gone. All of it is on port 8000, and the API only under `/api`. Change what asks for it without `/api`, such as your tests, and a proxy that points at port 8080. The first `just check` writes `frontend/package-lock.json`, which has to be in git too. On a server, this takes the old container away:
+
+    docker compose up --build --detach --remove-orphans
+
+  The page is now made with React, in `frontend/src/App.tsx`. Your `frontend/src/main.ts` is still there, but nothing opens it. Move it over and delete it, or keep your page as it is:
+
+    git checkout HEAD -- frontend/index.html
+    rm frontend/src/main.tsx frontend/src/App.tsx
+  {%- endif %}
+  {%- if language == 'python' and kind == 'service' %}
+
+  The tests use `httpx2` in place of `httpx`, as FastAPI asks now. If your own code uses `httpx`, add it with `uv add httpx`.
   {%- endif %}
   {%- if language == 'python' and database == 'postgres' %}
 
@@ -119,7 +134,7 @@ frontend:
   help: Browser UI (service only). Talks to the API over HTTP; never to the database.
   choices:
     "None — API only": none
-    "Vite + TypeScript SPA (already wired to the API; with React in a Rust project)": vite
+    "React — a page in the browser, built with Vite and wired to the API": vite
   default: "{% if kind == 'service' %}vite{% else %}none{% endif %}"
   when: "{{ kind == 'service' }}"
 
@@ -173,8 +188,8 @@ evals:
 python_version:
   type: str
   help: Python version for the generated project.
-  default: "3.12"
-  choices: ["3.12", "3.13"]
+  default: "3.14"
+  choices: ["3.12", "3.13", "3.14"]
   when: "{{ language == 'python' }}"
 
 trivy:
@@ -188,7 +203,7 @@ images_to_scan:
   # Never asked. How many images hold more than what the files say: a system, or what is installed in it. The one of a
   # plain Rust service is a static program and nothing else.
   type: int
-  default: "{% if kind != 'service' %}0{% elif language == 'python' %}{{ 2 if frontend == 'vite' else 1 }}{% else %}{{ 2 if worker == 'python' else 1 if native == 'cpp' else 0 }}{% endif %}"
+  default: "{% if kind != 'service' %}0{% else %}{{ 2 if worker == 'python' else 1 if language == 'python' or native == 'cpp' else 0 }}{% endif %}"
   when: false
 
 clang_format:
@@ -262,6 +277,7 @@ _exclude:
   - "{% if database == 'none' %}tests/test_storage.py{% endif %}"
   - "{% if database != 'postgres' %}tests/test_database_compose.py{% endif %}"
   - "{% if language != 'python' or frontend != 'vite' %}/frontend{% endif %}"
+  - "{% if frontend != 'vite' %}src/{{ package_name }}/adapters/http/page.py{% endif %}"
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
   - "{% if frontend != 'vite' %}docs/ui.md{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/agent.py{% endif %}"
@@ -271,3 +287,5 @@ _exclude:
   - "{% if kind != 'agent' %}tests/test_tool_echo.py{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/__main__.py{% endif %}"
   - "{% if evals == 'off' %}tests/evals{% endif %}"
+  # Gone since version 0.9.0. Named here, an update leaves it to the project, whose own page stands in it.
+  - /frontend/src/main.ts

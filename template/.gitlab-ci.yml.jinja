@@ -71,12 +71,16 @@ test:
 e2e:
 {%- if language == 'python' and kind == 'service' %}
   extends: .docker
-  image: ubuntu:24.04
+  image: ubuntu:26.04
   before_script:
-    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx{% if native != 'none' %} g++ python3-dev{% if native in ['rust', 'both'] %} rustup{% endif %}{% endif %}
+{%- if frontend == 'vite' %}
+    # Playwright brings a Node of its own, which needs libatomic1.
+{%- endif %}
+    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx{% if native != 'none' %} g++ python3-dev{% if native in ['rust', 'both'] %} rustup{% endif %}{% endif %}{% if frontend == 'vite' %} nodejs npm libatomic1{% endif %}
     - pipx install uv && export PATH="$PATH:/root/.local/bin"
     - uv sync --locked --extra dev
 {%- if frontend == 'vite' %}
+    - npm --prefix frontend ci
     - uv run playwright install --with-deps chromium
 {%- endif %}
   script:
@@ -122,7 +126,7 @@ scan:
 
 scan-image:
   extends: .docker
-  image: ubuntu:24.04
+  image: ubuntu:26.04
   before_script:
     - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 just
   script:

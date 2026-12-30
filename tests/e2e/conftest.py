@@ -9,7 +9,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,8 +47,8 @@ def _wait_until_it_answers(address: str, program: subprocess.Popen[bytes]) -> No
     while time.monotonic() < deadline:
         assert program.poll() is None, "The wizard ended before it answered."
         try:
-            httpx.get(address)
+            httpx2.get(address)
             return
-        except httpx.TransportError:
+        except httpx2.TransportError:
             time.sleep(0.1)
     raise AssertionError("The wizard did not answer within a minute.")

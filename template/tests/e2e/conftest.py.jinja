@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 STACK = f"{{ package_name }}-e2e-{os.getpid()}"
 # Port 0 is any free one.
-FREE_PORTS = {"API_PORT": "0", "WEB_PORT": "0", "DB_PORT": "0"}
+FREE_PORTS = {"API_PORT": "0", "DB_PORT": "0"}
 
 
 def _compose(*arguments: str) -> subprocess.CompletedProcess[str]:
@@ -37,7 +37,7 @@ def address() -> Iterator[str]:
         up = _compose("up", "--build", "--wait")
         log = _compose("logs", "--no-color").stdout
         assert up.returncode == 0, f"The product did not start.\n{up.stderr}\n{log}"
-        published = _compose("port", {% if frontend == 'vite' %}"web", "8080"{% else %}"api", "8000"{% endif %}).stdout.strip()
+        published = _compose("port", "api", "8000").stdout.strip()
         # Docker can run on another computer, as it does in GitLab's CI.
         host = urlsplit(os.environ.get("DOCKER_HOST", "")).hostname or "127.0.0.1"
         yield f"http://{host}:{published.rpartition(':')[2]}"

@@ -1,3 +1,4 @@
+{%- set api = '/api' if frontend == 'vite' else '' -%}
 {%- if database != 'none' -%}
 import pytest
 {% endif -%}
@@ -11,26 +12,26 @@ client = TestClient(app)
 
 
 def test_health({% if database != 'none' %}client: TestClient{% endif %}) -> None:
-    response = client.get("/health")
+    response = client.get("{{ api }}/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
 def test_hello({% if database != 'none' %}client: TestClient{% endif %}) -> None:
-    response = client.get("/hello", params={"name": "formwork"})
+    response = client.get("{{ api }}/hello", params={"name": "formwork"})
     assert response.status_code == 200
     assert "hello" in response.json()["message"]
 
 
 def test_ready({% if database != 'none' %}client: TestClient{% endif %}) -> None:
-    response = client.get("/ready")
+    response = client.get("{{ api }}/ready")
     assert response.status_code == 200
 {%- if database != 'none' %}
 
 
 @pytest.mark.parametrize("name", ["", "  ", "A" * 101, None])
 def test_the_guest_book_takes_only_names(client: TestClient, name: str | None) -> None:
-    before = client.get("/guests").json()
-    assert client.post("/guests", json={"name": name}).status_code == 422
-    assert client.get("/guests").json() == before
+    before = client.get("{{ api }}/guests").json()
+    assert client.post("{{ api }}/guests", json={"name": name}).status_code == 422
+    assert client.get("{{ api }}/guests").json() == before
 {%- endif %}

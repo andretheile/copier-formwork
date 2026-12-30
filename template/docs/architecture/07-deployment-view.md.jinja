@@ -17,11 +17,7 @@ flowchart LR
     app --> dates["dates: the worker in Python"]
 {%- endif %}
 {%- else %}
-{%- if frontend == 'vite' %}
-    web["web: nginx with the page"] -->|"/api"| api["api: FastAPI"]
-{%- else %}
-    api["api: FastAPI"]
-{%- endif %}
+    api["api: FastAPI{% if frontend == 'vite' %} and its page{% endif %}"]
 {%- if database == 'postgres' %}
     api --> db[("db: Postgres")]
 {%- elif database == 'sqlite' %}
@@ -32,9 +28,6 @@ flowchart LR
 {%- if language == 'rust' %}
   user -->|"port 8000"| app
 {%- else %}
-{%- if frontend == 'vite' %}
-  user -->|"port 8080"| web
-{%- endif %}
   user -->|"port 8000"| api
 {%- endif %}
 ```
@@ -50,10 +43,7 @@ flowchart LR
 | `dates` | `workers/dates/Dockerfile`: Python and what the worker needs. It runs without root, on a file system that it cannot change | Nothing. It has no port outside |
 {%- endif %}
 {%- else %}
-| `api` | `Dockerfile`: what is installed, without the tools that built it. It runs without root | {% if database == 'sqlite' %}The volume `data`{% else %}Nothing{% endif %} |
-{%- if frontend == 'vite' %}
-| `web` | `frontend/Dockerfile`: nginx and the built page. It runs without root | Nothing |
-{%- endif %}
+| `api` | `Dockerfile`: what is installed{% if frontend == 'vite' %} and the built page{% endif %}, without the tools that built {% if frontend == 'vite' %}them{% else %}it{% endif %}. It runs without root | {% if database == 'sqlite' %}The volume `data`{% else %}Nothing{% endif %} |
 {%- if database == 'postgres' %}
 | `db` | The official Postgres image | The volume `pgdata`. Its port is open to this machine only |
 {%- endif %}
