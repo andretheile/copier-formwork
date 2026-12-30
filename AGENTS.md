@@ -2,6 +2,8 @@
 
 This repository is the Copier Formwork *template and wizard*, not a generated app.
 
+To start a project with it, follow [README.md](README.md#for-coding-agents). This file is for changing the template.
+
 ## Commands
 
 - `just check` — ruff + pytest; `uv run just check` if `just` is not installed. Needs Docker, Rust, a C++ compiler, npm and, once, `uv run playwright install chromium`

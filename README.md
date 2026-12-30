@@ -1,12 +1,30 @@
 # Copier Formwork
 
-Start a Rust or Python project that is ready for real work. A questionnaire in your browser asks what you want to build. Then you have a project whose tests, documentation, CI and container already work.
+Start a new project in Rust or Python whose tests, documentation, CI and container already work. You answer a few questions and get a folder with a small working example. Then you, or your coding agent, put your own code in its place.
+
+**Can it help you?** Yes, if you start something new: a service, a command for the terminal, a library or an AI agent. The subject does not matter, because a photo sorter and a booking service need the same good start. No, if you have a project already, or want a JavaScript backend, a mobile app or a desktop app.
+
+## Start a project
+
+**With a coding agent.** Give this to Claude, Codex or the one that you use, and finish the sentence:
+
+```text
+Start a new project with https://github.com/andretheile/copier-formwork. I want to build
+```
+
+**In your browser.** The wizard runs on your computer and explains each question:
 
 ```bash
 uvx --from git+https://github.com/andretheile/copier-formwork copier-formwork wizard
 ```
 
-You need [uv](https://docs.astral.sh/uv/) and git for this. The wizard runs only on your computer. What the new project needs, such as Docker or Rust, depends on your answers.
+**In your terminal.** Copier asks the same questions there:
+
+```bash
+uvx copier copy gh:andretheile/copier-formwork ./my-project
+```
+
+All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own README says what else it needs, such as Rust or Docker.
 
 ## What you can build
 
@@ -25,25 +43,9 @@ A Python project can have parts in Rust, for fast code of your own, and in C++, 
 - **End-to-end tests first.** They use the finished product as a person does: in a browser, over HTTP or in a terminal. Only they show that it works for that person.
 - **Deep modules with small interfaces.** `AGENTS.md` has the rules. What a module hides stays hidden: in Rust the compiler sees to that, in Python a test. The idea comes from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
 - **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there.
-- **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code. In a project with a page, `docs/ui.md` says how a page looks and speaks.
+- **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code.
 - **A look at known holes.** [Trivy](https://trivy.dev) checks packages, files and images in CI, and on your computer with `just scan`.
 - **A small example** that goes through all parts. Remove it when your own first part stands.
-
-## Without the wizard
-
-Copier asks the same questions in the terminal:
-
-```bash
-uvx copier copy gh:andretheile/copier-formwork ./my-project
-```
-
-A coding agent can do it as well. Tell it what you want to build and give it the address of this repository. It passes the answers with the command:
-
-```bash
-uvx copier copy --defaults --data project_name=trips --data language=rust --data kind=cli gh:andretheile/copier-formwork ./trips
-```
-
-[copier.yml](copier.yml) has all questions and their possible answers. Always name the language: without it, the project is in Python.
 
 ## Update a project
 
@@ -59,6 +61,34 @@ Your own changes stay. Where both sides changed the same lines, you get a confli
 - Keep `.copier-answers.yml`: Copier finds the template and your answers in it.
 - To add a part in another language later: `uvx copier update --data native=rust` (or `cpp`, or `both`).
 - A project made with the wizard before 2026-12-30 names a temporary folder there. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
+
+## For coding agents
+
+You were given this address to start a project. This page is enough for that.
+
+1. Choose the answers from what the human wants to build. Ask about what you cannot tell, at least the name, and GitHub or GitLab. Say which answers you chose for them.
+2. Make the project in a folder that does not exist yet, with one `--data` for each answer:
+
+   ```bash
+   uvx copier copy --defaults --data project_name=trips --data language=rust --data kind=cli --data git_host=github --data integration_branch=main gh:andretheile/copier-formwork ./trips
+   ```
+
+3. Do what Copier prints then, until `just check` is green. Without `just`, `uv tool install rust-just` installs it.
+4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example.
+
+| Question | Answers | If you say nothing |
+|---|---|---|
+| `project_name` | Lowercase letters, digits and hyphens | `my-service` |
+| `language` | `rust`: the first choice. `python`: when a library that you need is in Python, or for an AI agent | `python` |
+| `kind` | `service`: answers over HTTP. `cli`: a command, only in Rust. `package`: a library. `agent`: an AI agent, only in Python | `service` |
+| `git_host` | `github`, `gitlab` | `gitlab` |
+| `integration_branch` | `main`: every change is merged there. `dev`: changes collect there until a release | `dev` |
+| `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
+| `database` | Only for a service in Python. `postgres`, `none` | `postgres` |
+| `native` | Only in Python. `rust`: a part for fast code. `cpp`: a part for a C++ library. `both`, `none` | `none` |
+| `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` |
+
+[copier.yml](copier.yml) also asks for `description`, `author_name` (`TODO` until you give one), and in Python `package_name` and `python_version`.
 
 ## Contributing
 

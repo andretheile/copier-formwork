@@ -17,13 +17,13 @@ _message_after_copy: |
     just check
   {% if language == 'rust' %}
 
-  The first `just check` writes the lock files. Commit them: CI and the image build from them.
+  The first `just check` writes the lock files. Commit them: CI{% if kind == 'service' %} and the image build{% else %} builds{% endif %} from them.
   {% else %}
 
   `uv sync` writes `uv.lock`{% if native in ['rust', 'both'] %}, and the first build `parts/names/Cargo.lock`{% endif %}. Commit {% if native in ['rust', 'both'] %}both{% else %}it{% endif %}: CI{% if kind == 'service' %} and the image install{% else %} installs{% endif %} from {% if native in ['rust', 'both'] %}them{% else %}it{% endif %}.
   {% endif %}
 
-  Open an MR/PR against {{ integration_branch }}. Do not put architecture mermaid in README.
+  `AGENTS.md` says how to work here, and how to replace the example. Changes go into {{ integration_branch }} with a {% if git_host == 'github' %}pull{% else %}merge{% endif %} request.
 _message_after_update: |
   Read `git status` and `git diff` before you commit.
 
