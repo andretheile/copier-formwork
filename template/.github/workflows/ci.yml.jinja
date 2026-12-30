@@ -46,7 +46,7 @@ jobs:
       # The lock files are committed, and fit what the project asks for.
       - run: cargo fetch --locked
 {%- if worker == 'python' %}
-      - run: for worker in workers/*/; do uv sync --locked --directory $worker || exit 1; done
+      - run: for worker in workers/*/; do uv sync --locked --directory "$worker" || exit 1; done
 {%- endif %}
 {%- if frontend == 'vite' %}
       - run: npm --prefix web ci && npm --prefix e2e ci && just browser

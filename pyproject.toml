@@ -33,6 +33,8 @@ copier-formwork = "copier_formwork.cli:main"
 [project.optional-dependencies]
 dev = [
     "actionlint-py>=1.7",
+    # actionlint looks into the scripts of a workflow only when it finds this one.
+    "shellcheck-py>=0.11",
     "httpx>=0.27.0",
     "pytest>=8.0.0",
     "pytest-playwright>=0.7.0",
