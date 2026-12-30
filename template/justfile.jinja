@@ -9,8 +9,13 @@ fmt:
     uv run ruff format src tests
     uv run ruff check --fix src tests
 
+# The product as its user meets it. Part of `check`.
+e2e:
+    uv run pytest tests/e2e
+
+# The other tests, for a quick answer while you work.
 test:
-    uv run pytest -q
+    uv run pytest -q --ignore tests/e2e
 {%- if evals != 'off' %}
 
 # Exit code 5 is pytest's "no tests collected": no evals yet is not a failure.

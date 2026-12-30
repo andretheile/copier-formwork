@@ -20,3 +20,7 @@ def test_agents_map_names_just_check() -> None:
     text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "just check" in text
     assert "docs/architecture/" in text
+
+
+def test_there_is_an_end_to_end_test() -> None:
+    assert list((ROOT / "tests" / "e2e").glob("test_*.py"))

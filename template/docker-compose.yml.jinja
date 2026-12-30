@@ -2,7 +2,7 @@ services:
   api:
     build: .
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     environment:
       CORS_ORIGINS: http://localhost:5173,http://localhost:8080
       {%- if database == 'postgres' %}
@@ -13,13 +13,24 @@ services:
       db:
         condition: service_healthy
     {%- endif %}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
 {% if frontend == 'vite' %}
   web:
     build: ./frontend
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
 {% endif %}
 {% if database == 'postgres' %}
   db:
@@ -29,14 +40,14 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: {{ package_name }}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d {{ package_name }}"]
-      interval: 5s
+      interval: 2s
       timeout: 5s
-      retries: 5
+      retries: 15
 {% endif %}
 {% if database == 'postgres' %}
 volumes:

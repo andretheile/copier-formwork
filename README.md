@@ -35,6 +35,7 @@ Projects made with a wizard from before 2026-12-30 name a temporary folder there
 
 - `AGENTS.md` (Claude Code reads `CLAUDE.md` → `@AGENTS.md`)
 - `just check` as the definition of done (ruff + pytest)
+- End-to-end tests that use the finished project as its user does, and rules for coding agents that put them before all other tests: a service's whole stack in a browser or over HTTP, a command or library from its installed package
 - Architecture tests: no root `ARCHITECTURE.md`; mermaid lives in `docs/architecture/`; in a service, `domain/` imports nothing else of the project
 - Registry tests for services/agents (every tool has `tests/test_tool_<name>.py`)
 - GitHub or GitLab CI, including a job that rejects feature MRs aimed at `main` if you chose `dev`
@@ -58,7 +59,7 @@ Copier questions in `copier.yml` are the source of truth. The wizard must keep t
 uv run just check
 ```
 
-This also generates a project of each kind and runs that project's own checks, so it needs the network the first time, and npm for the frontend.
+End-to-end tests come first here too (`uv run just e2e`): one clicks through the wizard, and others generate a project of each kind and run that project's own checks. They need the network, npm, Docker and, once, `uv run playwright install chromium`. Without npm or Docker the tests that need them are skipped, but not in CI.
 
 `template/` is what Copier renders. `src/copier_formwork/` is the wizard and CLI.
 

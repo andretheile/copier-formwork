@@ -1,0 +1,39 @@
+{%- if frontend == 'vite' -%}
+from playwright.sync_api import Page, expect
+
+
+def test_a_person_is_greeted_by_name(page: Page, address: str) -> None:
+    page.goto(address)
+    expect(page.get_by_text('"status": "ok"')).to_be_visible()
+
+    page.get_by_label("Name").fill("Ada")
+    page.get_by_role("button", name="Call /hello").click()
+    expect(page.get_by_text("hello, Ada")).to_be_visible()
+{%- elif kind == 'service' -%}
+import httpx
+
+
+def test_a_client_is_greeted_by_name(address: str) -> None:
+    response = httpx.get(f"{address}/hello", params={"name": "Ada"})
+    assert response.status_code == 200
+    assert response.json() == {"message": "hello, Ada"}
+{%- elif kind == 'agent' -%}
+from collections.abc import Callable
+
+
+def test_a_person_gets_an_answer_in_the_terminal(run_installed: Callable[..., str]) -> None:
+    answer = run_installed("python", "-m", "{{ package_name }}", "good", "morning")
+    assert "good morning" in answer
+{%- else -%}
+from collections.abc import Callable
+
+PROGRAM = """
+from {{ package_name }} import hello
+
+print(hello("Ada"))
+"""
+
+
+def test_a_program_greets_by_name(run_installed: Callable[..., str]) -> None:
+    assert run_installed("python", "-c", PROGRAM) == "hello, Ada\n"
+{%- endif %}

@@ -2,23 +2,54 @@ stages: [check{% if integration_branch == 'dev' %}, gate{% endif %}]
 
 check:
   stage: check
-  image: python:{{ python_version }}-bookworm-slim
+  image: python:{{ python_version }}-slim-bookworm
   before_script:
     - pip install --quiet uv
   script:
     - uv sync --extra dev
     - uv run ruff format --check src tests
     - uv run ruff check src tests
-    - uv run pytest
+    - uv run pytest{% if kind == 'service' %} --ignore tests/e2e{% endif %}
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
 {%- if integration_branch == 'dev' %}
     - if: $CI_COMMIT_BRANCH == "dev"
+{%- endif %}
+{%- if kind == 'service' %}
+
+# The end-to-end tests start the real stack, so this job needs a runner that allows Docker in Docker.
+e2e:
+  stage: check
+  image: ubuntu:24.04
+  services: ["docker:29-dind"]
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - apt-get update -qq && apt-get install -yqq docker.io docker-buildx docker-compose-v2 pipx
+    - pipx install uv && export PATH="$PATH:/root/.local/bin"
+    - uv sync --extra dev
+{%- if frontend == 'vite' %}
+    - uv run playwright install --with-deps chromium
+{%- endif %}
+  script:
+    - uv run pytest tests/e2e
+  artifacts:
+    when: on_failure
+    paths: [test-results/]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+{%- if integration_branch == 'dev' %}
+    - if: $CI_COMMIT_BRANCH == "dev"
+{%- endif %}
+{%- endif %}
+{%- if integration_branch == 'dev' %}
 
 target-branch:
   stage: gate
-  image: python:{{ python_version }}-bookworm-slim
+  image: python:{{ python_version }}-slim-bookworm
   script:
     - |
       set -euo pipefail

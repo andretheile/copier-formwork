@@ -95,6 +95,13 @@ def _run(project: Path, *command: str) -> str:
     return output
 
 
+def _docker_runs() -> bool:
+    if os.environ.get("CI"):
+        return True
+    found = shutil.which("docker") is not None
+    return found and subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+
+
 def _service(tmp_path: Path) -> Path:
     return generate_project(tmp_path / "svc", {**VARIANTS["service-full"], "project_name": "svc"})
 
@@ -105,6 +112,11 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     project = generate_project(tmp_path / name, {**answers, "project_name": name})
 
     _run(project, "uv", "sync", "--extra", "dev")
+    if answers.get("frontend") == "vite":
+        _run(project, "uv", "run", "playwright", "install", "chromium")
+    if answers["kind"] == "service" and not _docker_runs():
+        _run(project, "just", "test")
+        pytest.skip("Docker is not running: the project's end-to-end tests did not run")
     _run(project, "just", "check")
     if answers["evals"] != "off":
         _run(project, "just", "eval")
@@ -165,6 +177,49 @@ def test_the_branch_gate(
         }
     done = subprocess.run(["bash", "-c", script], env=env, check=False, capture_output=True)
     assert (done.returncode == 0) == allowed
+
+
+@pytest.mark.parametrize(
+    ("name", "file", "good", "bad"),
+    [
+        # What a user meets but no other test of the project looks at.
+        (
+            "library-github",
+            "pyproject.toml",
+            "[tool.hatch.build.targets.wheel]",
+            '[tool.hatch.build.targets.wheel]\nexclude = ["hello.py"]',
+        ),
+        ("agent-github", "src/{package}/__main__.py", "    print(run(query))", "    run(query)"),
+        ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
+        ("service-bare", "Dockerfile", ".api:app", ".app:api"),
+    ],
+)
+def test_the_end_to_end_tests_find_what_the_others_miss(
+    name: str, file: str, good: str, bad: str, tmp_path: Path
+) -> None:
+    if VARIANTS[name]["kind"] == "service" and not _docker_runs():
+        pytest.skip("Docker is not running")
+    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    path = project / file.format(package=name.replace("-", "_"))
+    text = path.read_text(encoding="utf-8")
+    assert good in text
+    path.write_text(text.replace(good, bad), encoding="utf-8")
+
+    _run(project, "uv", "sync", "--extra", "dev")
+    _run(project, "just", "test")
+    with pytest.raises(AssertionError, match="tests/e2e/test_greeting.py"):
+        _run(project, "just", "e2e")
+
+
+def test_the_gitlab_job_runs_in_its_image(tmp_path: Path) -> None:
+    if not _docker_runs():
+        pytest.skip("Docker is not running")
+    answers = {**VARIANTS["agent-gitlab"], "project_name": "demo"}
+    project = generate_project(tmp_path / "demo", answers)
+    job = yaml.safe_load((project / ".gitlab-ci.yml").read_text(encoding="utf-8"))["check"]
+    steps = ["cp -r /project /build", "cd /build", *job["before_script"], *job["script"]]
+    mount = f"{project}:/project:ro"
+    _run(project, "docker", "run", "--rm", "-v", mount, job["image"], "sh", "-ec", "\n".join(steps))
 
 
 def test_the_security_job_audits_the_project(tmp_path: Path) -> None:

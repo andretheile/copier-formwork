@@ -4,8 +4,9 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 
 ## Commands
 
-- `just check` — format, lint, tests. This **is** the PR gate. Do not invent a second runner.
-- `just test` — pytest only
+- `just check` — format, lint, all tests. This **is** the PR gate. Do not invent a second runner.
+- `just e2e` — the end-to-end tests{% if kind == 'service' %}. They need Docker running{% if frontend == 'vite' %} and, once, `uv run playwright install chromium`{% endif %}. What a failed one saw is in `test-results/`{% endif %}
+- `just test` — the other tests, for a quick answer while you work
 - `just fmt` — apply ruff
 {% if kind == 'service' %}
 - `just up` — `docker compose up --build` (API{% if frontend == 'vite' %}, web{% endif %}{% if database == 'postgres' %}, Postgres{% endif %})
@@ -18,6 +19,17 @@ This file is the map for Cursor, Codex, and other AGENTS.md-aware tools. Claude 
 {% endif %}
 
 If `just` is missing: `uv run ruff format --check src tests && uv run ruff check src tests && uv run pytest`
+
+## Tests
+
+End-to-end tests matter more than all other tests: only they show that the product works for the person who uses it.
+
+- Each feature, and each fix that a user can notice, comes with an end-to-end test in `tests/e2e/`. Write it first and see it fail for the right reason.
+- It uses the finished product as its user does: {% if frontend == 'vite' %}in a browser, on the whole stack{% elif kind == 'service' %}over HTTP, on the whole stack{% elif kind == 'agent' %}as a command in a terminal, from the installed package{% else %}from a program of its own, with the installed package{% endif %}. Use the fixtures in `tests/e2e/conftest.py`; do not import `{{ package_name }}` there.
+- It replaces nothing of this project and looks at nothing a user cannot see: no mocks, no database queries, no internals. Only a service of somebody else gets a stand-in, at its network address.
+- It tells one story from the user's side, and its name says what they get. {% if frontend == 'vite' %}Find things by what a person reads: role, label, text. {% endif %}Wait for what appears, never for an amount of time.
+- Keep them few and whole. The many cases of one rule belong in a test of that rule in `tests/`. Do not write such a test for what an end-to-end test already shows.
+- One that fails now and then has a cause, in the product or in the test. Find it: no retry, no skip, no weaker check.
 
 ## Layout
 
@@ -34,7 +46,8 @@ If `just` is missing: `uv run ruff format --check src tests && uv run ruff check
 {% else %}
 - `src/{{ package_name }}/` — all runtime code
 {% endif %}
-- `tests/` — unit, architecture, and registry tests
+- `tests/e2e/` — the product as its user meets it. Start here
+- `tests/` — the other tests: rules with many cases, architecture{% if kind != 'package' %}, registry{% endif %}
 - `docs/architecture/` — **only** place for living mermaid (context, runtime, data, flows)
 - `docs/decisions/` — ADRs; do not edit old mermaid to match new code
 - `docs/runbooks/` — how to run and recover, not architecture
@@ -45,7 +58,8 @@ If `just` is missing: `uv run ruff format --check src tests && uv run ruff check
 - Put mermaid in `README.md` or this file
 - Push to `main`{% if integration_branch == 'dev' %} or `dev`{% endif %}; use a feature branch
 {% if integration_branch == 'dev' %}- Open an MR/PR against `main` unless you are merging `dev` → `main`
-{% endif %}- Skip hooks, force-push shared branches, or commit `.env` / secrets
+{% endif %}- Finish a change without its end-to-end test, or skip, retry or weaken one to get green
+- Skip hooks, force-push shared branches, or commit `.env` / secrets
 - Add a second tools/agents folder; extend the registry
 {% if kind == 'service' %}
 - Import anything of this project but `domain` from `domain` (dependencies point inward)
@@ -91,4 +105,4 @@ gh pr create --base {{ integration_branch }} --fill
 
 ## Definition of done
 
-`just check` is green. Architecture tests pass. Docs for the change are updated. The MR/PR targets `{{ integration_branch }}`.
+An end-to-end test shows the change as its user meets it. `just check` is green. Architecture tests pass. Docs for the change are updated. The MR/PR targets `{{ integration_branch }}`.

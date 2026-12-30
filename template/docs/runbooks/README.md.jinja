@@ -6,9 +6,12 @@ How to run, deploy, and recover. Not architecture.
 
 ```bash
 uv sync --extra dev
-just check
+{% if frontend == 'vite' %}uv run playwright install chromium
+{% endif %}just check
 ```
 {% if kind == 'service' %}
+The end-to-end tests in `just check` start the whole stack, so Docker must run.
+{% endif %}{% if kind == 'service' %}
 {% if frontend == 'vite' %}
 API and SPA without Compose (two terminals):
 
