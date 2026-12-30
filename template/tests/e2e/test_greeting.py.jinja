@@ -4,11 +4,16 @@ from playwright.sync_api import Page, expect
 
 def test_a_person_is_greeted_by_name(page: Page, address: str) -> None:
     page.goto(address)
-    expect(page.get_by_text('"status": "ok"')).to_be_visible()
-
     page.get_by_label("Name").fill("Ada")
-    page.get_by_role("button", name="Call /hello").click()
+    page.get_by_role("button", name="Greet").click()
     expect(page.get_by_text("hello, Ada")).to_be_visible()
+
+
+def test_nothing_is_cut_off_on_a_phone(page: Page, address: str) -> None:
+    page.set_viewport_size({"width": 375, "height": 667})
+    page.goto(address)
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") == 375
 {%- elif kind == 'service' -%}
 import httpx
 

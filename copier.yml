@@ -201,6 +201,7 @@ _exclude:
   - "{% if database != 'postgres' %}tests/test_ready.py{% endif %}"
   - "{% if language != 'python' or frontend != 'vite' %}/frontend{% endif %}"
   - "{% if frontend != 'vite' %}tests/test_frontend_boundary.py{% endif %}"
+  - "{% if frontend != 'vite' %}docs/ui.md{% endif %}"
   - "{% if kind != 'agent' %}src/{{ package_name }}/agent.py{% endif %}"
   - "{% if kind == 'package' %}src/{{ package_name }}/registry.py{% endif %}"
   - "{% if kind == 'package' %}src/{{ package_name }}/tools{% endif %}"

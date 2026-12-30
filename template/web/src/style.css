@@ -19,10 +19,26 @@ form {
 
 label {
   display: grid;
+  flex: 1 1 9rem;
 }
 
 input,
 button {
+  min-width: 0;
   font: inherit;
   padding: 0.4rem 0.6rem;
+}
+
+/* The next step: the one filled button. */
+form button {
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  background: light-dark(#1f5c4d, #8fbfb0);
+  color: light-dark(#fff, #12140f);
+  cursor: pointer;
+}
+
+/* Room for what goes wrong, so that nothing jumps when it does. */
+[role='alert'] {
+  min-height: 1.5em;
 }

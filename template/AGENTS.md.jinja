@@ -149,6 +149,9 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 
 - What makes a chapter of `docs/architecture/` untrue → change the chapter with it. Its [README](docs/architecture/README.md#keeping-it-true) says which one: a new part, a new way through the parts, a new neighbour, stored data
 - A choice that is hard to take back → a new file in `docs/decisions/`
+{% if frontend == 'vite' -%}
+- What people see → read [docs/ui.md](docs/ui.md) before, and look at a picture of the page after
+{% endif -%}
 {% if language == 'rust' -%}
 - New capability → its end-to-end test, then a crate in `crates/`{% if kind == 'service' %}, a route in `crates/server/src/api.rs`{% endif %}{% if frontend == 'vite' %} and a function in `web/src/api.ts`{% endif %}{% if kind == 'cli' %}, then its use in `crates/cli`{% endif %}
 {% elif kind == 'service' -%}

@@ -88,7 +88,7 @@ def test_generate_service_gitlab(tmp_path: Path) -> None:
     assert "postgres:" in compose
     assert "web:" in compose
     api_ts = (dest / "frontend" / "src" / "api.ts").read_text(encoding="utf-8")
-    assert "/health" in api_ts
+    assert "/hello" in api_ts
     assert (dest / ".gitlab-ci.yml").is_file()
     assert not (dest / ".github").exists()
     assert not (dest / "ARCHITECTURE.md").exists()

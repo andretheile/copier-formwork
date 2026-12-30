@@ -25,7 +25,7 @@ A Python project can have parts in Rust, for fast code of your own, and in C++, 
 - **End-to-end tests first.** They use the finished product as a person does: in a browser, over HTTP or in a terminal. Only they show that it works for that person.
 - **Deep modules with small interfaces.** `AGENTS.md` has the rules. What a module hides stays hidden: in Rust the compiler sees to that, in Python a test. The idea comes from John Ousterhout's book *A Philosophy of Software Design*, which is well worth reading.
 - **An architecture you can read.** It follows [arc42](https://arc42.org), with only the chapters that a new project can fill. `just check` fails when a part of the code is missing there.
-- **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code.
+- **A guide for coding agents.** `AGENTS.md` tells them how to work in the project, and is as useful to people. Claude Code, Codex, Grok Build (until November 2026: Cursor), Antigravity, GitHub Copilot, opencode, Kiro and Zed find it by themselves, also when you run them in T3 Code. In a project with a page, `docs/ui.md` says how a page looks and speaks.
 - **A look at known holes.** [Trivy](https://trivy.dev) checks packages, files and images in CI, and on your computer with `just scan`.
 - **A small example** that goes through all parts. Remove it when your own first part stands.
 
@@ -36,6 +36,14 @@ Copier asks the same questions in the terminal:
 ```bash
 uvx copier copy gh:andretheile/copier-formwork ./my-project
 ```
+
+A coding agent can do it as well. Tell it what you want to build and give it the address of this repository. It passes the answers with the command:
+
+```bash
+uvx copier copy --defaults --data project_name=trips --data language=rust --data kind=cli gh:andretheile/copier-formwork ./trips
+```
+
+[copier.yml](copier.yml) has all questions and their possible answers. Always name the language: without it, the project is in Python.
 
 ## Update a project
 
