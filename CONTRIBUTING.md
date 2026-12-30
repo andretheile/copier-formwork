@@ -34,6 +34,6 @@ What you contribute is under the [Apache License 2.0](LICENSE), like the rest.
 
 ## For maintainers
 
-**Releases.** Projects take the newest release, so a change on `main` reaches them only with the next one. Raise `version` in `pyproject.toml` in the pull request. After the merge, a workflow makes the release and its tag.
+**Releases.** Projects take the newest release, so a change on `main` reaches them only with the next one. Raise the last number of `version` in `pyproject.toml` in the pull request, as from 0.9.0 to 0.9.1. The middle one is Andre's to raise. After the merge, a workflow makes the release and its tag.
 
 **Instructions for agents.** When a new generation of models comes out, type `/doctor prompt-audit` in Claude Code, here and in a freshly generated project: the audit does not read `template/AGENTS.md.jinja`. Then bring what it finds there into the template.
