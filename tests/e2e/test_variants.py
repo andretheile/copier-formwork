@@ -28,7 +28,8 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     project = generate(name, tmp_path)
     rust = answers.get("language") == "rust"
     if answers["kind"] == "service" and not docker_runs():
-        run(project, "just", "check" if rust else "test")
+        without = rust and answers["database"] != "postgres"
+        run(project, "just", "check" if without else "lint" if rust else "test")
         pytest.skip("Docker is not running: no end-to-end test of the image")
     run(project, "just", "check")
     if rust and answers["kind"] == "service":
@@ -86,6 +87,7 @@ def test_the_agent_rules_fit_the_integration_branch(name: str, tmp_path: Path) -
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
         ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
         ("rust-page", "web/src/style.css", "max-width: 40rem", "min-width: 40rem"),
+        ("rust-sqlite", "web/src/App.tsx", "load(name)", "load('trip')"),
     ],
 )
 def test_the_end_to_end_tests_find_what_the_others_miss(
@@ -107,17 +109,18 @@ def test_the_end_to_end_tests_find_what_the_others_miss(
 
 
 @pytest.mark.parametrize(
-    ("line", "complaint"),
+    ("crate", "line", "complaint"),
     [
-        ("use axum::Router;", "axum"),
-        ("pub fn shallow() {}", "missing documentation"),
+        ("settle", "use axum::Router;", "axum"),
+        ("settle", "pub fn shallow() {}", "missing documentation"),
+        ("server", "use sqlx::Row;", "sqlx"),
     ],
 )
 def test_the_compiler_keeps_a_rust_module_behind_its_interface(
-    line: str, complaint: str, tmp_path: Path
+    crate: str, line: str, complaint: str, tmp_path: Path
 ) -> None:
-    project = generate("rust-api", tmp_path)
-    module = project / "crates" / "settle" / "src" / "lib.rs"
+    project = generate("rust-sqlite" if crate == "server" else "rust-api", tmp_path)
+    module = project / "crates" / crate / "src" / "lib.rs"
     module.write_text(module.read_text(encoding="utf-8") + f"\n{line}\n", encoding="utf-8")
     with pytest.raises(AssertionError, match=complaint):
         run(project, "just", "lint")
@@ -235,13 +238,14 @@ def test_the_guide_for_agents_speaks_of_what_is_there(name: str, tmp_path: Path)
 
     parts = {
         "registry": f"{package}/registry.py",
-        "Postgres": f"{package}/adapters/postgres",
+        "storage": "crates/storage",
         "FastAPI": f"{package}/api.py",
         "frontend": "frontend",
         "hooks": ".pre-commit-config.yaml",
     }
     for word, path in parts.items():
         assert (word in text) == (project / path).exists(), word
+    assert ("Postgres" in text) == (VARIANTS[name].get("database") == "postgres")
     page = VARIANTS[name].get("frontend") == "vite"
     assert ("(docs/ui.md)" in text) == (project / "docs" / "ui.md").is_file() == page
 

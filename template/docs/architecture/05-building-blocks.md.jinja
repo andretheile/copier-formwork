@@ -10,6 +10,10 @@ flowchart TB
 {%- endif %}
 {%- if kind == 'service' %}
   server["crates/server"] --> settle["crates/settle"]
+{%- if database != 'none' %}
+  server --> storage["crates/storage"]
+  storage --> settle
+{%- endif %}
 {%- elif kind == 'cli' %}
   cli["crates/cli"] --> settle["crates/settle"]
 {%- else %}
@@ -57,6 +61,9 @@ flowchart TB
 | `crates/settle/` | Who pays whom, so that shared expenses are even | Rounding, netting what people owe each other, and matching who gives with who gets |
 {%- if kind == 'service' %}
 | `crates/server/` | The program: the API{% if frontend == 'vite' %}, the files of the page{% endif %} and the settings | HTTP: addresses, status codes, headers, and how it stops without dropping anybody |
+{%- if database != 'none' %}
+| `crates/storage/` | What is stored: the expenses of each group | The database: which one it is, its driver, its SQL, its tables and how they change |
+{%- endif %}
 {%- elif kind == 'cli' %}
 | `crates/cli/` | The program | The terminal: how input is read, how a payment is printed, and which exit code means what |
 {%- endif %}

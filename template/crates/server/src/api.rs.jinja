@@ -1,0 +1,101 @@
+//! The API: turns requests into calls of the crates that know the rules{% if database != 'none' %} and the database{% endif %}. No rule stands here.
+
+use std::path::PathBuf;
+
+{% if database == 'none' -%}
+use axum::extract::State;
+use axum::http::StatusCode;
+{%- else -%}
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+{%- endif %}
+use axum::routing::{any, get, post};
+use axum::{Json, Router};
+use serde_json::{Value, json};
+{% if database == 'none' -%}
+use settle::{Expense, Payment};
+
+pub(crate) fn routes(web: Option<PathBuf>) -> Router {
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/ready", get(ready).with_state(web))
+        .route("/api/settle", post(settle))
+{%- else -%}
+use settle::{Expense, settle};
+use storage::Storage;
+
+pub(crate) fn routes(storage: Storage, web: Option<PathBuf>) -> Router {
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/ready", get(ready).with_state((storage.clone(), web)))
+        .route("/api/groups/{group}", get(group))
+        .route("/api/groups/{group}/expenses", post(add))
+        .with_state(storage)
+{%- endif %}
+        // Without these a mistyped address of the API would get the web app's page.
+        .route("/api", any(nothing_here))
+        .route("/api/", any(nothing_here))
+        .route("/api/{*other}", any(nothing_here))
+}
+
+/// Whether the process answers at all. It asks nothing else, so that nobody restarts it because something beside it is down.
+async fn health() -> Json<Value> {
+    Json(json!({ "status": "ok" }))
+}
+
+{% if database == 'none' -%}
+/// Whether everything that it needs is there. A database is asked here too, once there is one.
+async fn ready(State(web): State<Option<PathBuf>>) -> (StatusCode, Json<Value>) {
+    match web {
+        Some(folder) if !folder.join("index.html").is_file() => (StatusCode::SERVICE_UNAVAILABLE, Json(json!({ "status": "not ready", "missing": "web" }))),
+        _ => (StatusCode::OK, Json(json!({ "status": "ok" }))),
+    }
+}
+
+async fn settle(Json(expenses): Json<Vec<Expense>>) -> Json<Vec<Payment>> {
+    Json(settle::settle(&expenses))
+}
+{%- else -%}
+/// Whether everything that it needs is there.
+async fn ready(State((storage, web)): State<(Storage, Option<PathBuf>)>) -> (StatusCode, Json<Value>) {
+    let missing = match web {
+        Some(folder) if !folder.join("index.html").is_file() => "web",
+        _ if !storage.is_ready().await => "database",
+        _ => return (StatusCode::OK, Json(json!({ "status": "ok" }))),
+    };
+    (StatusCode::SERVICE_UNAVAILABLE, Json(json!({ "status": "not ready", "missing": missing })))
+}
+
+/// What a group paid, and who pays whom.
+async fn group(State(storage): State<Storage>, Path(group): Path<String>) -> Result<Json<Value>, Failed> {
+    let expenses = storage.expenses(&group).await?;
+    Ok(Json(json!({ "payments": settle(&expenses), "expenses": expenses })))
+}
+
+/// Adds an expense, and answers with the group as it is then.
+async fn add(State(storage): State<Storage>, Path(name): Path<String>, Json(expense): Json<Expense>) -> Result<Json<Value>, Failed> {
+    storage.add(&name, &expense).await?;
+    group(State(storage), Path(name)).await
+}
+
+/// Why it failed goes into the log. Whoever asked can only try again.
+struct Failed(storage::Error);
+
+impl From<storage::Error> for Failed {
+    fn from(error: storage::Error) -> Self {
+        Self(error)
+    }
+}
+
+impl IntoResponse for Failed {
+    fn into_response(self) -> Response {
+        eprintln!("{}", self.0);
+        (StatusCode::INTERNAL_SERVER_ERROR, "Something is wrong on the server. Try again later.").into_response()
+    }
+}
+{%- endif %}
+
+async fn nothing_here() -> (StatusCode, Json<Value>) {
+    (StatusCode::NOT_FOUND, Json(json!({ "error": "there is nothing at this address" })))
+}

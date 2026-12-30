@@ -30,7 +30,7 @@ All three need [uv](https://docs.astral.sh/uv/) and git. The new project's own R
 
 | | In Rust | In Python |
 |---|---|---|
-| **Service** | One program for the API and, if you like, a React page | FastAPI, with a page and Postgres if you like |
+| **Service** | One program for the API, with a React page and SQLite or Postgres if you like | FastAPI, with a page and Postgres if you like |
 | **Command** for the terminal | Yes | |
 | **Library** | A workspace of crates | An installable package |
 | **AI agent** | | A command with a registry of tools |
@@ -59,7 +59,8 @@ Your own changes stay. Where both sides changed the same lines, you get a confli
 
 - This takes the newest [release](https://github.com/andretheile/copier-formwork/releases). If your project is already newer than that, Copier says that you are downgrading, and changes nothing. Add `--vcs-ref HEAD` for what is on `main`.
 - Keep `.copier-answers.yml`: Copier finds the template and your answers in it.
-- To add a part in another language later: `uvx copier update --data native=rust` (or `cpp`, or `both`).
+- To add a part in another language to a Python project: `uvx copier update --data native=rust` (or `cpp`, or `both`).
+- To change the database of a service in Rust: `uvx copier update --data database=postgres` (or `sqlite`). Only one crate knows which one it is. What is already stored does not move by itself.
 - A project made with the wizard before 2026-12-30 names a temporary folder there. Set `_src_path` to `https://github.com/andretheile/copier-formwork.git` and `_commit` to `f692ba9`, commit, and update.
 
 ## For coding agents
@@ -75,7 +76,7 @@ You were given this address to start a project. This page is enough for that.
 
    Take this address even if you have a clone: the project keeps it, and gets later versions from there.
 
-3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker.
+3. Do what Copier prints then, until `just check` is green. `uv tool install rust-just` installs `just`. Rust projects need [Rust](https://rustup.rs), and with a page [Node](https://nodejs.org) too. Python services need Docker, and so does Postgres.
 4. Read the project's `AGENTS.md`. It says how to work there, and how to replace the example.
 
 | Question | Answers | If you say nothing |
@@ -86,7 +87,7 @@ You were given this address to start a project. This page is enough for that.
 | `git_host` | `github`, `gitlab` | `gitlab` |
 | `integration_branch` | `main`: every change is merged there. `dev`: changes collect there until a release | `dev` |
 | `frontend` | Only for a service. `vite`: a page in the browser. `none` | `vite` |
-| `database` | Only for a service in Python. `postgres`, `none` | `postgres` |
+| `database` | Only for a service. `sqlite`: one file, only in Rust so far, and enough while one server writes. `postgres`: when several servers write, or the machine does not keep its files. `none` | `postgres` in Python, `none` in Rust |
 | `native` | Only in Python. `rust`: a part for fast code. `cpp`: a part for a C++ library. `both`, `none` | `none` |
 | `evals` | Only in Python. `pytest`: a folder for tests that rate a model's answers. `off` | `pytest` |
 

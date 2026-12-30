@@ -93,6 +93,7 @@ VARIANTS: dict[str, dict[str, str]] = {
         "git_host": "github",
         "integration_branch": "main",
         "frontend": "vite",
+        "database": "none",
     },
     "rust-api": {
         "language": "rust",
@@ -100,6 +101,23 @@ VARIANTS: dict[str, dict[str, str]] = {
         "git_host": "gitlab",
         "integration_branch": "dev",
         "frontend": "none",
+        "database": "none",
+    },
+    "rust-sqlite": {
+        "language": "rust",
+        "kind": "service",
+        "git_host": "github",
+        "integration_branch": "main",
+        "frontend": "vite",
+        "database": "sqlite",
+    },
+    "rust-postgres": {
+        "language": "rust",
+        "kind": "service",
+        "git_host": "gitlab",
+        "integration_branch": "main",
+        "frontend": "none",
+        "database": "postgres",
     },
     "rust-command": {
         "language": "rust",

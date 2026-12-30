@@ -20,6 +20,16 @@ workflow:
     - rustup toolchain install
     # The lock files are committed, and fit what the project asks for.
     - cargo fetch --locked
+{%- if database == 'postgres' %}
+
+# For a job whose tests store something: a Postgres that ends with it.
+.postgres:
+  services: ["postgres:18-alpine"]
+  variables:
+    POSTGRES_USER: app
+    POSTGRES_PASSWORD: app
+    TEST_DATABASE_URL: postgres://app:app@postgres/app
+{%- endif %}
 {%- else %}
   image: python:{{ python_version }}-slim-trixie
   before_script:
@@ -48,7 +58,7 @@ lint:
     - {% if language == 'rust' %}just lint docs{% else %}uvx --from rust-just just lint{% endif %}
 
 test:
-  extends: .project
+  extends: {% if language == 'rust' and database == 'postgres' %}[.project, .postgres]{% else %}.project{% endif %}
   script:
     - {% if language == 'python' %}uvx --from rust-just {% endif %}just test
 
@@ -69,7 +79,7 @@ e2e:
     when: on_failure
     paths: [test-results/]
 {%- else %}
-  extends: .project
+  extends: {% if language == 'rust' and database == 'postgres' %}[.project, .postgres]{% else %}.project{% endif %}
   script:
 {%- if frontend == 'vite' %}
     - apt-get install -yqq nodejs npm

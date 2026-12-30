@@ -1,6 +1,0 @@
-# `cargo deny check` in .github/workflows/security.yml reads this.
-
-[bans]
-multiple-versions = "allow"
-# Only the server knows HTTP. In another crate this is a sign that a rule and its transport are about to mix.
-deny = [{ name = "axum", wrappers = ["server"] }]

@@ -1,23 +1,51 @@
+{% if database == 'none' -%}
 import { type SubmitEvent, useState } from 'react'
 
 import { type Expense, type Payment, settle } from './api'
+{%- else -%}
+import { type SubmitEvent, useEffect, useState } from 'react'
+
+import { type Group, add, load } from './api'
+{%- endif %}
 
 const money = (cents: number) => (cents / 100).toFixed(2)
 
+{% if database == 'none' -%}
 export function App() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [problem, setProblem] = useState('')
 
-  async function add(event: SubmitEvent<HTMLFormElement>) {
+  async function add(event{% else -%}
+// Each group has a page of its own. Its address is the only key to it, so it is one that nobody can guess.
+if (!/^\/groups\/./.test(location.pathname)) {
+  history.replaceState(null, '', `/groups/${crypto.getRandomValues(new Uint32Array(4)).join('-')}`)
+}
+const name = location.pathname.slice('/groups/'.length)
+
+export function App() {
+  const [group, setGroup] = useState<Group>()
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => {
+    load(name).then(setGroup, () => setProblem('What was paid cannot be shown now. Reload the page to try again.'))
+  }, [])
+
+  async function submit(event{% endif %}: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const field = (name: string) => String(new FormData(form).get(name)).trim()
     const sharedBy = field('sharedBy').split(',').map((person) => person.trim()).filter(Boolean)
+{%- if database == 'none' %}
     const all = [...expenses, { payer: field('payer'), cents: Math.round(Number(field('amount')) * 100), sharedBy }]
     try {
       setPayments(await settle(all))
       setExpenses(all)
+{%- else %}
+    const expense = { payer: field('payer'), cents: Math.round(Number(field('amount')) * 100), sharedBy }
+    try {
+      setGroup(await add(name, expense))
+{%- endif %}
       setProblem('')
       form.reset()
     } catch (error) {
@@ -28,7 +56,12 @@ export function App() {
   return (
     <main>
       <h1>Settle up</h1>
+{%- if database == 'none' %}
       <form onSubmit={add}>
+{%- else %}
+      <p>Send the address of this page to your friends. Whoever has it sees what was paid and can add to it.</p>
+      <form onSubmit={submit}>
+{%- endif %}
         <label>
           Paid by <input name="payer" required />
         </label>
@@ -38,14 +71,18 @@ export function App() {
         <label>
           Shared by <input name="sharedBy" placeholder="Ada, Ben" required />
         </label>
-        <button>Add expense</button>
+        <button{% if database != 'none' %} disabled={!group}{% endif %}>Add expense</button>
       </form>
       <p role="alert">{problem}</p>
+{%- if database == 'none' %}
       {expenses.length > 0 && (
+{%- else %}
+      {group && group.expenses.length > 0 && (
+{%- endif %}
         <>
           <h2 id="paid">Paid</h2>
           <ul aria-labelledby="paid">
-            {expenses.map(({ payer, cents, sharedBy }, nth) => (
+            {% if database == 'none' %}{expenses{% else %}{group.expenses{% endif %}.map(({ payer, cents, sharedBy }, nth) => (
               <li key={nth}>
                 {payer} paid {money(cents)} for {sharedBy.join(', ')}
               </li>
@@ -53,7 +90,7 @@ export function App() {
           </ul>
           <h2 id="even">To be even</h2>
           <ul aria-labelledby="even">
-            {payments.map(({ from, to, cents }) => (
+            {% if database == 'none' %}{payments{% else %}{group.payments{% endif %}.map(({ from, to, cents }) => (
               <li key={`${from} ${to}`}>
                 {from} pays {to} {money(cents)}
               </li>

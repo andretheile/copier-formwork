@@ -1,0 +1,18 @@
+CREATE TABLE expense (
+{%- if database == 'sqlite' %}
+    id INTEGER PRIMARY KEY,
+    group_name TEXT NOT NULL,
+    payer TEXT NOT NULL,
+    cents INTEGER NOT NULL,
+    shared_by TEXT NOT NULL
+) STRICT;
+{%- else %}
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    group_name TEXT NOT NULL,
+    payer TEXT NOT NULL,
+    cents BIGINT NOT NULL,
+    shared_by JSONB NOT NULL
+);
+{%- endif %}
+
+CREATE INDEX expense_by_group ON expense (group_name, id);

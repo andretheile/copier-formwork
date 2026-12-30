@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +27,9 @@ def _gitlab_job(project: Path, name: str) -> dict[str, Any]:
     jobs = yaml.safe_load((project / ".gitlab-ci.yml").read_text(encoding="utf-8"))
     job = jobs[name]
     while "extends" in job:
-        job = {**jobs[job.pop("extends")], **job}
+        others = job.pop("extends")
+        for other in [others] if isinstance(others, str) else reversed(others):
+            job = {**jobs[other], **job}
     return job
 
 
@@ -102,10 +106,22 @@ def test_the_branch_gate(
     assert (done.returncode == 0) == allowed
 
 
-@pytest.mark.parametrize("name", ["agent-gitlab", "rust-library"])
-def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path) -> None:
+@pytest.fixture
+def network(tmp_path: Path) -> Iterator[str]:
+    """What a job of GitLab shares with its services."""
     if not docker_runs():
         pytest.skip("Docker is not running")
+    name = f"formwork-{os.getpid()}"
+    run(tmp_path, "docker", "network", "create", name)
+    yield name
+    containers = run(tmp_path, "docker", "ps", "--quiet", "--filter", f"network={name}").split()
+    if containers:
+        run(tmp_path, "docker", "rm", "--force", "--volumes", *containers)
+    run(tmp_path, "docker", "network", "rm", name)
+
+
+@pytest.mark.parametrize("name", ["agent-gitlab", "rust-library", "rust-postgres"])
+def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path, network: str) -> None:
     project = generate(name, tmp_path)
     if name.startswith("rust"):
         run(project, "cargo", "generate-lockfile")  # As the first `just check` does.
@@ -115,9 +131,17 @@ def test_the_gitlab_jobs_run_in_their_image(name: str, tmp_path: Path) -> None:
     assert all(job["before_script"] == first["before_script"] for job in jobs)
     steps = ["cp -r /project /build", "cd /build", *first["before_script"]]
     steps += [line for job in jobs for line in job["script"]]
-    mount = f"{project}:/project:ro"
+    where = [f"--network={network}"]
+    for job in jobs:
+        where += [f"--env={key}={value}" for key, value in job.get("variables", {}).items()]
+    for service in {service for job in jobs for service in job.get("services", [])}:
+        alias = service.split(":")[0]
+        run(project, "docker", "run", "--detach", *where, f"--network-alias={alias}", service)
+        # GitLab waits until a service answers too.
+        steps.insert(0, f"until (echo > /dev/tcp/{alias}/5432) 2>&-; do sleep 1; done")
+    where.append(f"--volume={project}:/project:ro")
     script = "\n".join(steps)
-    run(project, "docker", "run", "--rm", "-v", mount, first["image"], "sh", "-ec", script)
+    run(project, "docker", "run", "--rm", *where, first["image"], "bash", "-ec", script)
 
 
 def test_the_scans_find_what_should_not_be_there(tmp_path: Path) -> None:

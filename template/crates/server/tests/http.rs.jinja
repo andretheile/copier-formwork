@@ -1,9 +1,9 @@
 //! What the end-to-end test does not show: answers that no page asks for, and settings that are wrong.
 
-use std::fs;
-use std::path::Path;
+{% if database == 'postgres' %}use std::env;
+{% endif %}use std::fs;
+use std::path::{Path, PathBuf};
 
-use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt as _;
@@ -11,12 +11,19 @@ use server::{Settings, app};
 use tempfile::TempDir;
 use tower::ServiceExt as _;
 
-fn api() -> Router {
-    app(&Settings::read(|_| None).unwrap())
+fn api() -> Settings {
+{%- if database == 'none' %}
+    Settings::read(|_| None).unwrap()
+{%- elif database == 'sqlite' %}
+    Settings::read(|name| (name == "DATABASE_URL").then(|| "sqlite::memory:".to_owned())).unwrap()
+{%- else %}
+    // `just test` starts a database and says where it is.
+    Settings::read(|name| env::var(name).ok().filter(|_| name == "DATABASE_URL")).unwrap()
+{%- endif %}
 }
 
-fn with_web(folder: &Path) -> Router {
-    app(&Settings::read(|name| (name == "WEB_DIR").then(|| folder.display().to_string())).unwrap())
+fn with_web(folder: &Path) -> Settings {
+    Settings { web: Some(PathBuf::from(folder)), ..api() }
 }
 
 fn built_page() -> TempDir {
@@ -26,15 +33,15 @@ fn built_page() -> TempDir {
     folder
 }
 
-async fn answer(app: Router, request: Request<Body>) -> (StatusCode, String) {
-    let response = app.oneshot(request).await.unwrap();
+async fn answer(settings: Settings, request: Request<Body>) -> (StatusCode, String) {
+    let response = app(&settings){% if database != 'none' %}.await.unwrap(){% endif %}.oneshot(request).await.unwrap();
     let status = response.status();
     let body = response.into_body().collect().await.unwrap().to_bytes();
     (status, String::from_utf8(body.to_vec()).unwrap())
 }
 
-async fn get(app: Router, path: &str) -> (StatusCode, String) {
-    answer(app, Request::get(path).body(Body::empty()).unwrap()).await
+async fn get(settings: Settings, path: &str) -> (StatusCode, String) {
+    answer(settings, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
 fn ok(body: &str) -> (StatusCode, String) {
@@ -57,8 +64,13 @@ async fn it_is_well_but_not_ready_without_the_page_it_was_given() {
 
 #[tokio::test]
 async fn an_expense_of_less_than_nothing_is_refused() {
+{%- if database == 'none' %}
     let request = Request::post("/api/settle").header("content-type", "application/json");
     let request = request.body(Body::from(r#"[{"payer":"Ada","cents":-1,"shared_by":["Ben"]}]"#)).unwrap();
+{%- else %}
+    let request = Request::post("/api/groups/refused/expenses").header("content-type", "application/json");
+    let request = request.body(Body::from(r#"{"payer":"Ada","cents":-1,"shared_by":["Ben"]}"#)).unwrap();
+{%- endif %}
     assert_eq!(answer(api(), request).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
@@ -93,3 +105,16 @@ fn a_wrong_setting_is_named() {
     let wrong = Settings::read(|name| (name == "PORT").then(|| "eighty".to_owned())).unwrap_err();
     assert_eq!(wrong.to_string(), "PORT must be a port number, got \"eighty\"");
 }
+{%- if database != 'none' %}
+
+#[tokio::test]
+async fn a_group_that_nobody_added_to_is_empty() {
+    assert_eq!(get(api(), "/api/groups/nobody").await, ok(r#"{"expenses":[],"payments":[]}"#));
+}
+
+#[test]
+fn a_missing_database_is_named() {
+    let wrong = Settings::read(|_| None).unwrap_err();
+    assert!(wrong.to_string().starts_with("DATABASE_URL must say where the database is"), "{wrong}");
+}
+{%- endif %}

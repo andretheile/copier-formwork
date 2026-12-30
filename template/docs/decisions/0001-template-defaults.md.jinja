@@ -15,7 +15,7 @@ The project was created from copier-formwork so coding agents start inside a fix
 - Git host: `{{ git_host }}`
 - Integration branch: `{{ integration_branch }}`
 - Frontend: `{{ frontend }}`
-- Database: `{{ database }}`
+- Database: `{{ database }}`{% if language == 'rust' and database != 'none' %}, behind the crate `storage`. When another one is worth it is in [chapter 8](../architecture/08-concepts.md){% endif %}
 {%- if language == 'rust' %}
 - Shape: a Cargo workspace. Each crate is a deep module behind a small interface
 {%- elif kind == 'service' %}
