@@ -4,6 +4,36 @@ How to run, deploy, and recover. Not architecture.
 
 ## Local
 
+{% if language == 'rust' -%}
+```bash
+{% if frontend == 'vite' %}just browser
+{% endif %}just check
+```
+
+You need [Rust](https://rustup.rs), [just](https://just.systems){% if frontend == 'vite' %} and [Node](https://nodejs.org) 22.12 or newer{% endif %}. The first `just check` writes the lock files; commit them.
+{% if kind == 'service' %}
+## Run
+
+```bash
+just run
+```
+
+- `http://127.0.0.1:8000/api/health` answers while the process lives, `/api/ready` when all that it needs is there.
+{%- if frontend == 'vite' %}
+- The page is at `http://127.0.0.1:8000`. While you work on it, run `just web` beside the server and open the address that it prints.
+{%- endif %}
+
+| Setting | Without it | What it is |
+|---------|------------|------------|
+| `HOST` | `127.0.0.1` | The address it listens on. The image sets `0.0.0.0` |
+| `PORT` | `8000` | The port. `0` takes any free one, and the program prints which |
+| `WEB_DIR` | none | The folder of the built page. Without it there is only the API |
+
+## Image
+
+`just up` builds and starts it, with `PORT` as its port on this computer. It asks itself whether it is well (`docker ps` shows the answer) and ends cleanly on `SIGTERM`.
+{% endif %}
+{%- else -%}
 ```bash
 uv sync --extra dev
 {% if frontend == 'vite' %}uv run playwright install chromium
@@ -34,3 +64,4 @@ just up
 {% endif %}{% if database == 'postgres' %}- Postgres: `127.0.0.1:5432` (user `app`, database `{{ package_name }}`). Copy `.env.example` to `.env` for a local API outside Compose.
 {% endif %}
 {% endif %}
+{%- endif %}

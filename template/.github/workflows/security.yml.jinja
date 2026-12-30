@@ -7,6 +7,16 @@ on:
     - cron: "0 4 * * 1"
 
 jobs:
+{%- if language == 'rust' %}
+  cargo-deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories{% if kind == 'service' %} bans{% endif %}
+
+{%- else %}
   pip-audit:
     runs-on: ubuntu-latest
     steps:
@@ -17,3 +27,4 @@ jobs:
       # `uvx pip-audit` alone would audit its own environment, not this project.
       - run: uv export --quiet --all-extras --no-emit-project --output-file audit.txt
       - run: uvx pip-audit --requirement audit.txt --require-hashes --disable-pip
+{%- endif %}

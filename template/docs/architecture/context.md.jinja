@@ -4,7 +4,11 @@ Living picture. Update in the same change as a new actor or external system.
 
 ```mermaid
 flowchart LR
-  {% if kind == 'service' %}
+  {% if language == 'rust' and kind == 'service' %}
+  user[User]
+  server["{{ project_name }}"]
+  user -->|"{% if frontend == 'vite' %}browser{% else %}HTTP{% endif %}"| server
+  {% elif kind == 'service' %}
   user[User]
   {% if frontend == 'vite' %}
   web[frontend SPA]
@@ -19,6 +23,10 @@ flowchart LR
   db[(PostgreSQL)]
   api --> db
   {% endif %}
+  {% elif kind == 'cli' %}
+  user[User]
+  command["{{ project_name }} command"]
+  user --> command
   {% elif kind == 'agent' %}
   user[User]
   agent["{{ project_name }} agent"]

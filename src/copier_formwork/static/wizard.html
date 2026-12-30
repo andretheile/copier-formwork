@@ -197,8 +197,9 @@
 
     const state = {
       step: 0,
-      project_name: "my-agent-service",
-      destination: "~/projects/my-agent-service",
+      project_name: "my-service",
+      destination: "~/projects/my-service",
+      language: "rust",
       kind: "service",
       git_host: "gitlab",
       integration_branch: "dev",
@@ -209,6 +210,26 @@
 
     const $ = (id) => document.getElementById(id);
 
+    // What the language or the kind rules out is not asked, and not sent.
+    function answers() {
+      const { step, destination, ...sent } = state;
+      if (sent.kind !== "service") delete sent.frontend;
+      if (sent.kind !== "service" || sent.language === "rust") delete sent.database;
+      if (sent.language === "rust") delete sent.evals;
+      return sent;
+    }
+
+    function rustTree() {
+      const lines = ["  Cargo.toml", "  crates/settle/src/lib.rs"];
+      if (state.kind === "cli") lines.push("  crates/cli/src/main.rs", "  crates/cli/tests/e2e.rs");
+      if (state.kind === "package") lines.push("  crates/settle/tests/e2e.rs");
+      if (state.kind === "service") {
+        lines.push("  crates/server/src/api.rs", "  Dockerfile", "  docker-compose.yml");
+        lines.push(...(state.frontend === "vite" ? ["  web/src/App.tsx", "  e2e/settle.spec.ts"] : ["  crates/server/tests/e2e.rs"]));
+      }
+      return lines;
+    }
+
     function treePreview() {
       const pkg = state.project_name.replace(/-/g, "_");
       const lines = [
@@ -216,17 +237,11 @@
         "  AGENTS.md",
         "  README.md",
         "  justfile",
-        "  pyproject.toml",
         "  docs/architecture/context.md",
         "  docs/architecture/runtime.md",
         "  docs/architecture/data.md",
         "  docs/decisions/0001-template-defaults.md",
-        "  tests/e2e/test_greeting.py",
-        "  tests/test_architecture.py",
       ];
-      if (state.kind !== "package") {
-        lines.push("  tests/test_registry.py");
-      }
       if (state.git_host === "gitlab") {
         lines.push("  .gitlab/merge_request_templates/Default.md");
         lines.push("  .gitlab-ci.yml");
@@ -234,6 +249,11 @@
         lines.push("  .github/pull_request_template.md");
         lines.push("  .github/workflows/ci.yml");
         lines.push("  .github/workflows/security.yml");
+      }
+      if (state.language === "rust") return [...lines, ...rustTree()].join("\n");
+      lines.push("  pyproject.toml", "  tests/e2e/test_greeting.py", "  tests/test_architecture.py");
+      if (state.kind !== "package") {
+        lines.push("  tests/test_registry.py");
       }
       if (state.kind === "package") {
         lines.push(`  src/${pkg}/__init__.py`);
@@ -261,13 +281,8 @@
     function answersYaml() {
       return [
         `# Answers for: copier copy --data-file formwork-answers.yml ${TEMPLATE} <folder>`,
-        `project_name: ${state.project_name}`,
-        `kind: ${state.kind}`,
-        `git_host: ${state.git_host}`,
-        `integration_branch: ${state.integration_branch}`,
-        `frontend: ${state.kind === "service" ? state.frontend : "none"}`,
-        `database: ${state.kind === "service" ? state.database : "none"}`,
-        `evals: "${state.evals}"`,
+        // Quoted, because YAML reads a bare off as false.
+        ...Object.entries(answers()).map(([name, answer]) => `${name}: "${answer}"`),
       ].join("\n");
     }
 
@@ -291,7 +306,7 @@
         case 0:
           return `
             <h2>A project with the boring parts already decided</h2>
-            <p class="lede">CI, tests, architecture docs, and merge requests against <code>dev</code> are included. A service starts as a modular monolith: browser, API, and database stay separate so the product can grow.</p>
+            <p class="lede">CI, end-to-end tests, architecture docs, and rules for coding agents are included. A service starts as one program made of modules with small interfaces, so the product can grow.</p>
             <p class="note">You are filling Copier answers. Generate writes a real folder on this machine. Opening the HTML as a file still lets you click through and download answers.</p>`;
         case 1:
           return `
@@ -307,11 +322,21 @@
           return `
             <h2>What are you building?</h2>
             <p class="lede">This changes the layout, CI, and docs — not just a label.</p>
-            <div class="cards three">
-              ${card("kind", "package", "Library", "An installable Python package. No HTTP server.")}
+            <div class="cards two">
+              ${card("language", "rust", "Rust", "Recommended. Fast, one small program to ship, and the compiler keeps each module behind its interface.")}
+              ${card("language", "python", "Python", "When the libraries you need are in Python, or for an AI agent.")}
+            </div>
+            ${state.language === "rust" ? `
+            <div class="cards three" style="margin-top:10px">
+              ${card("kind", "service", "Service", "An HTTP API in one program and one image, with an optional page.")}
+              ${card("kind", "cli", "Command", "A program for the terminal.")}
+              ${card("kind", "package", "Library", "Crates for other programs. No HTTP server.")}
+            </div>` : `
+            <div class="cards three" style="margin-top:10px">
               ${card("kind", "service", "Service", "Modular API (domain + adapters), Compose, optional SPA and Postgres.")}
+              ${card("kind", "package", "Library", "An installable Python package. No HTTP server.")}
               ${card("kind", "agent", "Agent", "A CLI or worker with a tool registry.")}
-            </div>`;
+            </div>`}`;
         case 3:
           return `
             <h2>How should git work?</h2>
@@ -325,6 +350,20 @@
               ${card("integration_branch", "main", "Integrate on main", "Trunk-based. PRs go to main. Typical for public OSS.")}
             </div>`;
         case 4:
+          if (state.language === "rust") {
+            return `
+            <h2>What should come with it?</h2>
+            ${state.kind === "service" ? `
+            <p class="lede">One program serves the API and the page. The rules stand in crates of their own that know nothing of HTTP.</p>
+            <div class="cards two">
+              ${card("frontend", "vite", "Page with React", "Vite and TypeScript. The example works end to end, tested in a browser.")}
+              ${card("frontend", "none", "API only", "No browser app, and no Node needed. Its test asks over HTTP.")}
+            </div>
+            <p class="note">Postgres comes only with Python for now.</p>
+            ` : `
+            <p class="lede">Nothing more to choose here.</p>
+            `}`;
+          }
           return `
             <h2>What should come with it?</h2>
             ${state.kind === "service" ? `
@@ -432,12 +471,12 @@
         const res = await fetch("/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state),
+          body: JSON.stringify({ ...answers(), destination: state.destination }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || res.statusText);
         $("panel").querySelector("#server-note").textContent =
-          "Created " + data.path + ". Next: git init, branch from " + state.integration_branch + ", uv sync --extra dev, just check." +
+          "Created " + data.path + ". Next: git init, branch from " + state.integration_branch + ", " + (state.language === "rust" ? "" : "uv sync --extra dev, ") + "just check." +
           (data.updatable ? "" : " This install does not know its template version, so copier update will not work for the project.");
         btn.textContent = "Done";
       } catch (err) {
@@ -465,13 +504,8 @@
       const cardEl = e.target.closest(".card");
       if (cardEl) {
         state[cardEl.dataset.group] = cardEl.dataset.value;
-        if (state.kind !== "service") {
-          state.frontend = "none";
-          state.database = "none";
-        } else if (cardEl.dataset.group === "kind") {
-          state.frontend = "vite";
-          state.database = "postgres";
-        }
+        const onlyIn = { agent: "python", cli: "rust" };
+        if ((onlyIn[state.kind] ?? state.language) !== state.language) state.kind = "service";
         paint();
         return;
       }

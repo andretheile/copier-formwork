@@ -77,6 +77,32 @@ VARIANTS: dict[str, dict[str, str]] = {
         "integration_branch": "main",
         "evals": "off",
     },
+    "rust-page": {
+        "language": "rust",
+        "kind": "service",
+        "git_host": "github",
+        "integration_branch": "main",
+        "frontend": "vite",
+    },
+    "rust-api": {
+        "language": "rust",
+        "kind": "service",
+        "git_host": "gitlab",
+        "integration_branch": "dev",
+        "frontend": "none",
+    },
+    "rust-command": {
+        "language": "rust",
+        "kind": "cli",
+        "git_host": "github",
+        "integration_branch": "dev",
+    },
+    "rust-library": {
+        "language": "rust",
+        "kind": "package",
+        "git_host": "gitlab",
+        "integration_branch": "main",
+    },
 }
 
 
@@ -95,6 +121,29 @@ def _run(project: Path, *command: str) -> str:
     return output
 
 
+def _generate(name: str, tmp_path: Path) -> Path:
+    """The variant, ready for its own checks."""
+    answers = VARIANTS[name]
+    rust, page = answers.get("language") == "rust", answers.get("frontend") == "vite"
+    for program in ["cargo"] * rust + ["npm"] * (rust and page):
+        if shutil.which(program) is None and not os.environ.get("CI"):
+            pytest.skip(f"{program} is not installed")
+    project = generate_project(tmp_path / name, {**answers, "project_name": name})
+    if not rust:
+        _run(project, "uv", "sync", "--extra", "dev")
+    if page:
+        browser = (
+            ["just", "browser"] if rust else ["uv", "run", "playwright", "install", "chromium"]
+        )
+        _run(project, *browser)
+    return project
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _compile_dependencies_once(tmp_path_factory: pytest.TempPathFactory) -> None:
+    os.environ["CARGO_TARGET_DIR"] = str(tmp_path_factory.mktemp("target"))
+
+
 def _docker_runs() -> bool:
     if os.environ.get("CI"):
         return True
@@ -109,16 +158,15 @@ def _service(tmp_path: Path) -> Path:
 @pytest.mark.parametrize("name", VARIANTS)
 def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) -> None:
     answers = VARIANTS[name]
-    project = generate_project(tmp_path / name, {**answers, "project_name": name})
-
-    _run(project, "uv", "sync", "--extra", "dev")
-    if answers.get("frontend") == "vite":
-        _run(project, "uv", "run", "playwright", "install", "chromium")
+    project = _generate(name, tmp_path)
+    rust = answers.get("language") == "rust"
     if answers["kind"] == "service" and not _docker_runs():
-        _run(project, "just", "test")
-        pytest.skip("Docker is not running: the project's end-to-end tests did not run")
+        _run(project, "just", "check" if rust else "test")
+        pytest.skip("Docker is not running: no end-to-end test of the image")
     _run(project, "just", "check")
-    if answers["evals"] != "off":
+    if rust and answers["kind"] == "service":
+        _run(project, "just", "e2e-image")
+    if answers.get("evals") == "pytest":
         _run(project, "just", "eval")
 
     for path in [*project.rglob("*.yml"), *project.rglob(".git*/**/*.yml")]:
@@ -126,7 +174,7 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
             assert yaml.safe_load(path.read_text(encoding="utf-8")), path
 
 
-@pytest.mark.parametrize("name", [n for n, a in VARIANTS.items() if a.get("frontend") == "vite"])
+@pytest.mark.parametrize("name", ["service-full", "service-web"])
 def test_a_generated_frontend_builds(name: str, tmp_path: Path) -> None:
     if shutil.which("npm") is None and not os.environ.get("CI"):
         pytest.skip("npm is not installed")
@@ -192,30 +240,51 @@ def test_the_branch_gate(
         ("agent-github", "src/{package}/__main__.py", "    print(run(query))", "    run(query)"),
         ("service-full", "frontend/nginx.conf", "http://api:8000/;", "http://api:8000/v0/;"),
         ("service-bare", "Dockerfile", ".api:app", ".app:api"),
+        ("rust-page", "web/src/api.ts", "'/api/settle'", "'/api/settled'"),
     ],
 )
 def test_the_end_to_end_tests_find_what_the_others_miss(
     name: str, file: str, good: str, bad: str, tmp_path: Path
 ) -> None:
-    if VARIANTS[name]["kind"] == "service" and not _docker_runs():
+    if name.startswith("service") and not _docker_runs():
         pytest.skip("Docker is not running")
-    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    project = _generate(name, tmp_path)
     path = project / file.format(package=name.replace("-", "_"))
     text = path.read_text(encoding="utf-8")
     assert good in text
     path.write_text(text.replace(good, bad), encoding="utf-8")
 
-    _run(project, "uv", "sync", "--extra", "dev")
+    if name.startswith(("library", "service")):
+        _run(project, "uv", "sync", "--extra", "dev")  # The changed file may be about the package.
     _run(project, "just", "test")
-    with pytest.raises(AssertionError, match="tests/e2e/test_greeting.py"):
+    with pytest.raises(AssertionError, match=r"test_greeting\.py|settle\.spec\.ts"):
         _run(project, "just", "e2e")
 
 
-def test_the_gitlab_job_runs_in_its_image(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("line", "complaint"),
+    [
+        ("use axum::Router;", "axum"),
+        ("pub fn shallow() {}", "missing documentation"),
+    ],
+)
+def test_the_compiler_keeps_a_rust_module_behind_its_interface(
+    line: str, complaint: str, tmp_path: Path
+) -> None:
+    project = _generate("rust-api", tmp_path)
+    module = project / "crates" / "settle" / "src" / "lib.rs"
+    module.write_text(module.read_text(encoding="utf-8") + f"\n{line}\n", encoding="utf-8")
+    with pytest.raises(AssertionError, match=complaint):
+        _run(project, "just", "lint")
+
+
+@pytest.mark.parametrize("name", ["agent-gitlab", "rust-library"])
+def test_the_gitlab_job_runs_in_its_image(name: str, tmp_path: Path) -> None:
     if not _docker_runs():
         pytest.skip("Docker is not running")
-    answers = {**VARIANTS["agent-gitlab"], "project_name": "demo"}
-    project = generate_project(tmp_path / "demo", answers)
+    project = _generate(name, tmp_path)
+    if name.startswith("rust"):
+        _run(project, "cargo", "generate-lockfile")  # As the first `just check` does.
     job = yaml.safe_load((project / ".gitlab-ci.yml").read_text(encoding="utf-8"))["check"]
     steps = ["cp -r /project /build", "cd /build", *job["before_script"], *job["script"]]
     mount = f"{project}:/project:ro"

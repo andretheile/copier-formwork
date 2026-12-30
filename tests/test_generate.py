@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from copier_formwork.paths import template_root
 from copier_formwork.server import copier_answers, generate_project, question_keys
 
@@ -42,6 +44,14 @@ def test_agent_kind_drops_frontend_and_database() -> None:
     )
     assert answers["frontend"] == "none"
     assert answers["database"] == "none"
+
+
+@pytest.mark.parametrize(("language", "kind"), [("rust", "agent"), ("python", "cli")])
+def test_a_kind_that_the_language_does_not_have_is_refused(
+    language: str, kind: str, tmp_path: Path
+) -> None:
+    with pytest.raises(ValueError, match="Only in"):
+        generate_project(tmp_path / "x", {"project_name": "x", "language": language, "kind": kind})
 
 
 def test_an_empty_answer_leaves_the_default_to_copier() -> None:

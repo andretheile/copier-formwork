@@ -48,27 +48,50 @@ def test_without_a_known_commit_the_answers_name_no_source(
     assert "_src_path" not in answers and "_commit" not in answers
 
 
-def test_an_update_brings_the_template_change_and_keeps_the_project_change(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    template = tmp_path / "template"
-    template.mkdir()
-    shutil.copy2(template_root() / "copier.yml", template)
-    shutil.copytree(template_root() / "template", template / "template")
-    _git(template, "init", "-q")
-    commit = _commit_all(template)
-    monkeypatch.setattr(server, "REPOSITORY", str(template))
+@pytest.fixture
+def template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """This template in a repository of its own, which the wizard names as the source."""
+    folder = tmp_path / "template"
+    folder.mkdir()
+    shutil.copy2(template_root() / "copier.yml", folder)
+    shutil.copytree(template_root() / "template", folder / "template")
+    _git(folder, "init", "-q")
+    commit = _commit_all(folder)
+    monkeypatch.setattr(server, "REPOSITORY", str(folder))
     monkeypatch.setattr(server, "template_commit", lambda: commit)
+    return folder
 
+
+def test_a_project_from_before_the_language_question_stays_in_python(
+    template: Path, tmp_path: Path
+) -> None:
+    project = server.generate_project(tmp_path / "demo", ANSWERS)
+    answers = project / ".copier-answers.yml"
+    text = answers.read_text(encoding="utf-8")
+    assert "language: python\n" in text
+    answers.write_text(text.replace("language: python\n", ""), encoding="utf-8")
+    _git(project, "init", "-q")
+    _commit_all(project)
+
+    run_update(project, defaults=True, overwrite=True, quiet=True)
+
+    assert _answers(project)["language"] == "python"
+    assert (project / "pyproject.toml").is_file() and not (project / "Cargo.toml").exists()
+
+
+def test_an_update_brings_the_template_change_and_keeps_the_project_change(
+    template: Path, tmp_path: Path
+) -> None:
+    folder = template
     project = server.generate_project(tmp_path / "demo", ANSWERS)
     readme = project / "README.md"
     readme.write_text(readme.read_text(encoding="utf-8") + "\nOur own line.\n", encoding="utf-8")
     _git(project, "init", "-q")
     _commit_all(project)
 
-    rules = template / "template" / "CONTRIBUTING.md.jinja"
+    rules = folder / "template" / "CONTRIBUTING.md.jinja"
     rules.write_text(rules.read_text(encoding="utf-8") + "\nA new rule.\n", encoding="utf-8")
-    newer = _commit_all(template)
+    newer = _commit_all(folder)
     run_update(project, defaults=True, overwrite=True, quiet=True)
 
     assert "A new rule." in (project / "CONTRIBUTING.md").read_text(encoding="utf-8")

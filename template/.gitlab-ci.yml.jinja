@@ -2,6 +2,25 @@ stages: [check{% if integration_branch == 'dev' %}, gate{% endif %}]
 
 check:
   stage: check
+{%- if language == 'rust' %}
+  image: rust:1.101.0-slim-trixie
+  before_script:
+    - apt-get update -qq && apt-get install -yqq just{% if frontend == 'vite' %} nodejs npm{% endif %}
+    - rustup toolchain install
+  script:
+    # The lock files are committed, and fit what the project asks for.
+    - cargo fetch --locked
+{%- if frontend == 'vite' %}
+    - npm --prefix web ci && npm --prefix e2e ci
+    - (cd e2e && npx playwright install --with-deps --only-shell chromium)
+{%- endif %}
+    - just check
+{%- if frontend == 'vite' %}
+  artifacts:
+    when: on_failure
+    paths: [e2e/test-results/]
+{%- endif %}
+{%- else %}
   image: python:{{ python_version }}-slim-bookworm
   before_script:
     - pip install --quiet uv
@@ -10,6 +29,7 @@ check:
     - uv run ruff format --check src tests
     - uv run ruff check src tests
     - uv run pytest{% if kind == 'service' %} --ignore tests/e2e{% endif %}
+{%- endif %}
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
@@ -18,6 +38,19 @@ check:
 {%- endif %}
 {%- if kind == 'service' %}
 
+{%- if language == 'rust' %}
+
+# The image builds, starts and says that it is well. This job needs a runner that allows Docker in Docker.
+image:
+  stage: check
+  image: docker:29-cli
+  services: ["docker:29-dind"]
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - docker compose up --build --wait
+{%- else %}
 # The end-to-end tests start the real stack, so this job needs a runner that allows Docker in Docker.
 e2e:
   stage: check
@@ -38,6 +71,7 @@ e2e:
   artifacts:
     when: on_failure
     paths: [test-results/]
+{%- endif %}
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
@@ -49,7 +83,7 @@ e2e:
 
 target-branch:
   stage: gate
-  image: python:{{ python_version }}-slim-bookworm
+  image: debian:trixie-slim
   script:
     - |
       set -euo pipefail

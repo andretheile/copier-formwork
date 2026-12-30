@@ -1,7 +1,7 @@
 [project]
 name = "copier-formwork"
 version = "0.1.0"
-description = "Copier templates with a mechanical architecture harness and a localhost wizard."
+description = "Copier templates for well-formed Rust and Python projects, and a localhost wizard."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.12"
