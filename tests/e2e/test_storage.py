@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from projects import ask, environment, generate, in_docker, run
+from projects import ask, docker_runs, environment, generate, in_docker, run
 
 
 class Service:
@@ -109,6 +109,30 @@ def test_what_is_stored_lasts_and_comes_back_from_a_backup(service: Service) -> 
         _more_wait_than_there_are_threads(service)
         _a_query_that_takes_too_long_ends(service)
         assert len(service.stored()) == 502
+
+
+@pytest.mark.parametrize("name", ["rust-sqlite", "rust-postgres", "service-sqlite", "service-data"])
+def test_a_migration_that_loses_what_is_stored_does_not_pass(name: str, tmp_path: Path) -> None:
+    """It works on a new database, so none of the other tests can notice it."""
+    if name in {"rust-postgres", "service-data"} and not docker_runs():
+        pytest.skip("Docker is not running")
+    project = generate(name, tmp_path)
+    (first,) = (path for path in project.rglob("0001_*.sql") if "target" not in path.parts)
+    table = first.stem.removeprefix("0001_")
+    keeps = f"ALTER TABLE {table} ADD COLUMN note TEXT NOT NULL DEFAULT '';\n"
+    second = first.with_name("0002_second.sql")
+    second.write_text(keeps, encoding="utf-8")
+    run(project, "just", "test")
+
+    second.write_text(f"DROP TABLE {table};\n{first.read_text(encoding='utf-8')}", encoding="utf-8")
+    with pytest.raises(AssertionError) as found:
+        run(project, "just", "test")
+
+    failed = r"^test (\w+) \.\.\. FAILED|^FAILED \S+::(\w+)"
+    names = {"".join(match) for match in re.findall(failed, str(found.value), re.MULTILINE)}
+    assert {test.removeprefix("test_") for test in names} == {
+        "what_an_older_version_stored_is_still_there"
+    }
 
 
 def _the_log_says_how_it_went_and_not_who_asked(service: Service) -> None:

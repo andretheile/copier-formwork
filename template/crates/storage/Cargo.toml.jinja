@@ -18,6 +18,9 @@ features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustl
 {%- endif %}
 
 [dev-dependencies]
+{%- if database == 'sqlite' %}
+tempfile = "3"
+{%- endif %}
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints]

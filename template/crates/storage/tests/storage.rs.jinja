@@ -1,6 +1,8 @@
-//! What the end-to-end test does not show: that groups stay apart, and what happens without a database.
+//! What the end-to-end test does not show: that groups stay apart, that an update keeps what is stored, and what happens
+//! without a database.
 
 use settle::Expense;
+use sqlx::{% if database == 'sqlite' %}SqlitePool{% else %}PgPool{% endif %};
 use storage::Storage;
 {%- if database == 'sqlite' %}
 
@@ -19,6 +21,35 @@ async fn storage() -> Storage {
 
 fn paid(payer: &str, cents: u32) -> Expense {
     Expense { payer: payer.to_owned(), cents, shared_by: vec!["Ada".to_owned(), "Zoë, \"Zo\"".to_owned()] }
+}
+
+/// What an older version ran, by its number, and what it stored before the next one came.
+const STORED: &[(i64, &str)] =
+    &[(1, r#"INSERT INTO expense (group_name, payer, cents, shared_by) VALUES ('trip', 'Ada', 300, '["Ada", "Ben"]')"#)];
+
+/// All other tests begin with empty tables, and there almost every migration works.
+#[tokio::test]
+async fn what_an_older_version_stored_is_still_there() {
+{%- if database == 'sqlite' %}
+    let folder = tempfile::tempdir().unwrap();
+    let url = format!("sqlite:{}?mode=rwc", folder.path().join("older.db").display());
+    let older = SqlitePool::connect(&url).await.unwrap();
+{%- else %}
+    // Tables of its own, beside those of the other tests.
+    let url = format!("{}?options[search_path]=older", std::env::var("DATABASE_URL").unwrap());
+    let older = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql("DROP SCHEMA IF EXISTS older CASCADE; CREATE SCHEMA older").execute(&older).await.unwrap();
+{%- endif %}
+    for &(version, stored) in STORED {
+        sqlx::migrate!().run_to(version, &older).await.unwrap();
+        sqlx::query(stored).execute(&older).await.unwrap();
+    }
+    older.close().await;
+
+    let storage = Storage::open(&url).await.unwrap();
+
+    let paid = Expense { payer: "Ada".to_owned(), cents: 300, shared_by: vec!["Ada".to_owned(), "Ben".to_owned()] };
+    assert_eq!(storage.expenses("trip").await.unwrap(), [paid]);
 }
 
 #[tokio::test]

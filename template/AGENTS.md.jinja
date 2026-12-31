@@ -212,7 +212,7 @@ Remove {% if native == 'both' %}both examples, with their{% else %}the example, 
 - Something for the log → why it failed, and never what somebody sent or the address they asked for: more people read a log than the data. {% if language == 'rust' %}A route adds `Extension(Reason(…))` to its answer, as in `crates/server/src/log.rs`{% else %}`logging.getLogger(__name__)` in any module writes to the one of `adapters/http/log.py`{% endif %}
 {% endif -%}
 {% if database != 'none' -%}
-- What is stored, or its shape → a new file in `{% if language == 'rust' %}crates/storage{% else %}src/{{ package_name }}/adapters/storage{% endif %}/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is
+- What is stored, or its shape → a new file in `{% if language == 'rust' %}crates/storage{% else %}src/{{ package_name }}/adapters/storage{% endif %}/migrations/`, and [chapter 8](docs/architecture/08-concepts.md). One that has run somewhere stays as it is. Before you add one, put the one before it into `STORED` in `{% if language == 'rust' %}crates/storage/tests/storage.rs{% else %}tests/test_storage.py{% endif %}`, with something that its version stored: only that test runs yours on full tables
 - Another database → only when chapter 8 has a reason for it, and the human agrees
 {% elif kind == 'service' -%}
 - Something has to be stored → ask the human for `uvx copier update --data database=sqlite`, which brings a {% if language == 'rust' %}crate{% else %}module{% endif %} for it. `postgres` instead when more than one program has to write, or the machine does not keep its files
