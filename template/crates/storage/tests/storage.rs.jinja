@@ -24,8 +24,10 @@ fn paid(payer: &str, cents: u32) -> Expense {
 }
 
 /// What an older version ran, by its number, and what it stored before the next one came.
-const STORED: &[(i64, &str)] =
-    &[(1, r#"INSERT INTO expense (group_name, payer, cents, shared_by) VALUES ('trip', 'Ada', 300, '["Ada", "Ben"]')"#)];
+const STORED: &[(i64, &str)] = &[
+    // 0001_expense.sql
+    (1, r#"INSERT INTO expense (group_name, payer, cents, shared_by) VALUES ('trip', 'Ada', 300, '["Ada", "Ben"]')"#),
+];
 
 /// All other tests begin with empty tables, and there almost every migration works.
 #[tokio::test]
