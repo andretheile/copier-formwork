@@ -2,14 +2,13 @@
 //! well, for an image that has no other program to ask with.
 
 use std::error::Error;
-use std::io::{Read as _, Write as _};
+use std::io::{self, Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::ExitCode;
 use std::time::Duration;
 
 use server::{Settings, app};
 use tokio::net::TcpListener;
-use tokio::signal::unix::{SignalKind, signal};
 {%- if database == 'postgres' %}
 use tracing::Level;
 use tracing_subscriber::filter::Targets;
@@ -42,20 +41,37 @@ async fn run(settings: &Settings) -> Result<(), Box<dyn Error>> {
 {%- else %}
     tracing_subscriber::fmt().with_target(false).init();
 {%- endif %}
-    let (mut asked, mut interrupted) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
+    let stopped = stopped()?;
     let listener = TcpListener::bind(settings.address).await.map_err(|error| format!("cannot listen on {}: {error}", settings.address))?;
 {%- if database != 'none' %}
     let app = app(settings).await?;
 {%- endif %}
     println!("listening on http://{}", listener.local_addr()?);
-    let stopped = async move {
+    axum::serve(listener, app{% if database == 'none' %}(settings){% endif %}).with_graceful_shutdown(stopped).await?;
+    Ok(())
+}
+
+/// Ready when somebody asks the program to end: with Ctrl+C, or as Docker does.
+#[cfg(unix)]
+fn stopped() -> io::Result<impl Future<Output = ()>> {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    let (mut asked, mut interrupted) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
+    Ok(async move {
         tokio::select! {
             _ = asked.recv() => {}
             _ = interrupted.recv() => {}
         }
-    };
-    axum::serve(listener, app{% if database == 'none' %}(settings){% endif %}).with_graceful_shutdown(stopped).await?;
-    Ok(())
+    })
+}
+
+/// Ready when somebody ends the program with Ctrl+C.
+#[cfg(windows)]
+fn stopped() -> io::Result<impl Future<Output = ()>> {
+    let mut interrupted = tokio::signal::windows::ctrl_c()?;
+    Ok(async move {
+        interrupted.recv().await;
+    })
 }
 
 fn healthy(mut address: SocketAddr) -> Result<(), Box<dyn Error>> {

@@ -53,8 +53,8 @@ docs:
 # The finished product as its user meets it. Start here.
 {%- if frontend == 'vite' %}
 e2e: page
-    npm --prefix e2e install --no-audit --no-fund
-    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}DATABASE_URL="sqlite:$(mktemp -d)/e2e.db" {% endif %}{% if worker == 'python' %}just with-workers {% endif %}npm --prefix e2e test
+    cd e2e && npm install --no-audit --no-fund
+    {% if database == 'postgres' %}just with-postgres {% elif database == 'sqlite' %}mkdir -p target && DATABASE_URL="sqlite:$(mktemp -d target/e2e-XXXXXX)/e2e.db" {% endif %}{% if worker == 'python' %}just with-workers {% endif %}npm --prefix e2e test
 {%- elif kind == 'service' %}
 e2e:
     {% if database == 'postgres' %}just with-postgres {% endif %}{% if worker == 'python' %}just with-workers {% endif %}cargo test --package server --test e2e
@@ -151,17 +151,15 @@ run: page
 {%- endif %}
 
 page:
-    npm --prefix web install --no-audit --no-fund
-    npm --prefix web run build
+    cd web && npm install --no-audit --no-fund && npm run build
 
 # The page alone, new with each change you save. It needs `just run` beside it.
 web:
-    npm --prefix web run dev
+    cd web && npm run dev
 
 # The browser for the end-to-end tests, once for each computer and version of Playwright.
 browser:
-    npm --prefix e2e install --no-audit --no-fund
-    cd e2e && npx playwright install --only-shell chromium
+    cd e2e && npm install --no-audit --no-fund && npx playwright install --only-shell chromium
 {%- else %}
 
 {%- if database == 'postgres' %}
@@ -213,7 +211,7 @@ fmt:
 e2e:
 {%- if frontend == 'vite' %}
     # The image is built from this lock file.
-    npm --prefix frontend install --package-lock-only --no-audit --no-fund
+    cd frontend && npm install --package-lock-only --no-audit --no-fund
 {%- endif %}
     uv run pytest tests/e2e
 
@@ -272,12 +270,11 @@ run:{% if frontend == 'vite' %} page{% endif %}
 {%- endif %}
 {% if frontend == 'vite' %}
 page:
-    npm --prefix frontend install --no-audit --no-fund
-    npm --prefix frontend run build
+    cd frontend && npm install --no-audit --no-fund && npm run build
 
 # The page alone, new with each change you save. It needs `just run` beside it.
 web:
-    npm --prefix frontend run dev
+    cd frontend && npm run dev
 {% endif %}
 {% endif %}
 {%- endif %}

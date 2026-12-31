@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
-from projects import VARIANTS, docker_runs, environment, generate, run
+from projects import VARIANTS, docker_runs, environment, generate, run, run_steps
 
 from copier_formwork.server import generate_project
 
@@ -31,8 +31,8 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     project = generate(name, tmp_path)
     rust = answers.get("language") == "rust"
     if answers["kind"] == "service" and not docker_runs():
-        without = rust and answers["database"] != "postgres"
-        run(project, "just", "check" if without else "lint" if rust else "test")
+        without = "lint" if answers["database"] == "postgres" else "check" if rust else "test"
+        run(project, "just", without)
         pytest.skip("Docker is not running: no end-to-end test of the image")
     # A password of one's own, where Compose reads it, holds for the recipes too.
     password = "DB_PASSWORD=a1b2c3\n"
@@ -53,6 +53,20 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     for path in [*project.rglob("*.yml"), *project.rglob(".git*/**/*.yml")]:
         if ".venv" not in path.parts:
             assert yaml.safe_load(path.read_text(encoding="utf-8")), path
+
+
+def test_a_clone_on_windows_has_the_same_files(tmp_path: Path) -> None:
+    project = generate_project(tmp_path / "rust-sqlite", dict(VARIANTS["rust-sqlite"]))
+    run_steps(project, "git init && git add -A && git commit -m first")
+    # As Git for Windows does if nobody tells it otherwise. A migration with other line ends has
+    # another checksum, and the program would refuse a colleague's database.
+    run_steps(tmp_path, "git clone -c core.autocrlf=true rust-sqlite clone")
+    changed = [
+        line
+        for line in run(tmp_path / "clone", "git", "ls-files", "--eol").splitlines()
+        if "w/crlf" in line
+    ]
+    assert not changed
 
 
 def test_one_command_starts_a_python_service_with_its_page(tmp_path: Path, page: Page) -> None:
