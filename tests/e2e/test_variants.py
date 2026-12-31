@@ -16,7 +16,15 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
-from projects import VARIANTS, docker_runs, environment, generate, run, run_steps
+from projects import (
+    VARIANTS,
+    docker_runs,
+    environment,
+    generate,
+    run,
+    run_steps,
+    write_lock_files,
+)
 
 from copier_formwork.server import generate_project
 
@@ -53,6 +61,31 @@ def test_a_generated_project_passes_its_own_checks(name: str, tmp_path: Path) ->
     for path in [*project.rglob("*.yml"), *project.rglob(".git*/**/*.yml")]:
         if ".venv" not in path.parts:
             assert yaml.safe_load(path.read_text(encoding="utf-8")), path
+
+
+@pytest.mark.parametrize("name", ["rust-mixed", "service-mixed", "service-web"])
+def test_the_runbook_raises_the_packages_and_nothing_else(name: str, tmp_path: Path) -> None:
+    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    write_lock_files(project)
+    # Versions of long ago.
+    older = {
+        "uv.lock": ("uv", "lock", "--resolution", "lowest-direct"),
+        "Cargo.lock": ("cargo", "update", "unicode-ident", "--precise", "1.0.12"),
+    }
+    old = [(lock, command) for name, command in older.items() for lock in project.rglob(name)]
+    for lock, command in old:
+        run(lock.parent, *command)
+    run_steps(project, "git init -q && git add -A && git commit -qm Old")
+
+    runbook = (project / "docs" / "runbooks" / "README.md").read_text(encoding="utf-8")
+    chapter = runbook.split("## Newer versions of the packages")[1].split("\n## ")[0]
+    (steps,) = re.findall(r"```bash\n(.*?)```", chapter, re.DOTALL)
+    raises, check = steps.rstrip().rsplit("\n", 1)
+    assert check == "just check"
+    run_steps(project, raises)
+
+    changed = {project / path for path in run(project, "git", "diff", "--name-only").splitlines()}
+    assert changed == {lock for lock, _ in old}
 
 
 def test_a_clone_on_windows_has_the_same_files(tmp_path: Path) -> None:

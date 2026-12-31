@@ -226,19 +226,24 @@ def docker_runs() -> bool:
     return subprocess.run(asked, capture_output=True, text=True).stdout.strip() == "linux"
 
 
+def write_lock_files(project: Path) -> None:
+    """As the first `just check` does."""
+    for folder in (project, *project.glob("parts/*/"), *project.glob("workers/*/")):
+        if (folder / "Cargo.toml").exists():
+            run(folder, "cargo", "generate-lockfile")
+        if (folder / "pyproject.toml").exists() and folder.parent.name != "parts":
+            run(folder, "uv", "lock")
+    for page in ("web", "e2e", "frontend"):
+        if (project / page).exists():
+            run(project, "npm", "--prefix", page, "install", "--package-lock-only")
+
+
 @contextmanager
 def in_docker(project: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[str]:
     """The service as `just up` starts it, on ports of its own. Gives its address."""
     if not docker_runs():
         pytest.skip("Docker is not running")
-    # As the first `just check` does.
-    if (project / "Cargo.toml").exists():
-        run(project, "cargo", "generate-lockfile")
-    for page in ("web", "frontend"):
-        if (project / page).exists():
-            run(project, "npm", "--prefix", page, "install", "--package-lock-only")
-    for worker in project.glob("workers/*/"):
-        run(worker, "uv", "lock")
+    write_lock_files(project)
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = str(free.getsockname()[1])
