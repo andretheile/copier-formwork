@@ -1,8 +1,54 @@
 """What an end-to-end test cannot show cheaply about what is stored."""
 
 import asyncio
+{%- if database == 'sqlite' %}
+import sqlite3
+from contextlib import closing
+{%- endif %}
+from pathlib import Path
+{%- if database == 'postgres' %}
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+{%- endif %}
 
 from {{ package_name }}.adapters.storage import Storage
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "src" / "{{ package_name }}" / "adapters" / "storage" / "migrations"
+
+# What an older version ran, and what it stored before the next one came.
+STORED = {"0001_guest.sql": {% if database == 'postgres' %}b{% endif %}"INSERT INTO guest (name) VALUES ('Ada')"}
+
+
+def test_what_an_older_version_stored_is_still_there(database_url: str) -> None:
+    """All other tests begin with empty tables, and there almost every migration works."""
+{%- if database == 'sqlite' %}
+    with closing(sqlite3.connect(database_url.removeprefix("sqlite:"))) as older:
+        older.execute("CREATE TABLE migration (name TEXT PRIMARY KEY)")
+        for name, stored in STORED.items():
+            older.executescript((MIGRATIONS / name).read_text(encoding="utf-8"))
+            older.execute("INSERT INTO migration VALUES (?)", (name,))
+            older.execute(stored)
+            older.commit()
+{%- else %}
+    # Tables of its own, beside those of the other tests.
+    database_url = make_conninfo(database_url, options="-c search_path=older")
+    with psycopg.connect(database_url) as older:
+        older.execute("DROP SCHEMA IF EXISTS older CASCADE")
+        older.execute("CREATE SCHEMA older")
+        older.execute("CREATE TABLE migration (name TEXT PRIMARY KEY)")
+        for name, stored in STORED.items():
+            older.execute((MIGRATIONS / name).read_bytes())
+            older.execute("INSERT INTO migration VALUES (%s)", (name,))
+            older.execute(stored)
+{%- endif %}
+
+    async def guests() -> list[str]:
+        async with Storage.open(database_url) as storage:
+            return await storage.guests()
+
+    assert asyncio.run(guests()) == ["Ada"]
 
 
 def test_several_programs_may_start_and_write_at_the_same_time(database_url: str) -> None:

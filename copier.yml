@@ -79,6 +79,14 @@ _message_after_update: |
 
     git checkout HEAD -- src/{{ package_name }}/adapters/postgres
   {%- endif %}
+  {%- if database != 'none' %}
+
+  Since version 0.9.5 a test puts something into the tables of your first migration and looks whether it is still there after all others. It speaks of the {% if language == 'rust' %}expenses{% else %}guest book{% endif %} of the example: `STORED` in `{% if language == 'rust' %}crates/storage/tests/storage.rs{% else %}tests/test_storage.py{% endif %}` is the place for your own tables.
+  {%- endif %}
+  {%- if git_host == 'github' %}
+
+  Dependabot now opens pull requests for the packages in your lock files too, once a week. `.github/dependabot.yml` says which, and deleting a part there ends it.
+  {%- endif %}
 
   An update deletes a file that the template no longer has, even one that you wrote in. The chapters of arc42 replace `context.md`, `runtime.md` and `data.md` in `docs/architecture/`. Your own words are still in git, and belong into a chapter now:
 

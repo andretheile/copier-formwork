@@ -1,6 +1,22 @@
-# The workflows name each action by its commit, because a tag can be moved to other code. This keeps them current.
+{%- macro packages(ecosystem, folders) %}
+  - package-ecosystem: {{ ecosystem }}
+    directories: {{ folders | to_json }}
+    target-branch: {{ integration_branch }}
+    schedule:
+      interval: weekly
+    versioning-strategy: lockfile-only
+    allow:
+      - dependency-type: all
+    cooldown:
+      default-days: 7
+    groups:
+      {{ ecosystem }}:
+        patterns: ["*"]
+{%- endmacro -%}
+# Newer versions of what others made, once a week, all of one kind in one pull request. CI says whether they fit.
 version: 2
 updates:
+  # The workflows name each action by its commit, because a tag can be moved to other code.
   - package-ecosystem: github-actions
     directory: /
     target-branch: {{ integration_branch }}
@@ -12,3 +28,18 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Only lock files change. What the project itself asks for is up to the template and you.
+{%- if language == 'rust' %}
+{{- packages("cargo", ["/"]) }}
+{%- if frontend == 'vite' %}
+{{ packages("npm", ["/web", "/e2e"]) }}{% endif %}
+{%- if worker == 'python' %}
+{{ packages("uv", ["/workers/*"]) }}{% endif %}
+{%- else %}
+{{- packages("uv", ["/"]) }}
+{%- if native in ['rust', 'both'] %}
+{{ packages("cargo", ["/parts/*"]) }}{% endif %}
+{%- if frontend == 'vite' %}
+{{ packages("npm", ["/frontend"]) }}{% endif %}
+{%- endif %}

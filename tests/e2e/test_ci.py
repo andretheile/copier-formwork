@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 import yaml
-from projects import VARIANTS, docker_runs, generate, run
+from projects import VARIANTS, docker_runs, generate, run, write_lock_files
 
 from copier_formwork.server import generate_project
 
@@ -57,6 +57,34 @@ def test_github_understands_the_workflows(name: str, tmp_path: Path) -> None:
     project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
     run(project, "git", "init", "--quiet")
     run(project, "actionlint")
+
+
+@pytest.mark.parametrize("name", ON_GITHUB)
+def test_dependabot_looks_after_every_lock_file(name: str, tmp_path: Path) -> None:
+    project = generate_project(tmp_path / name, {**VARIANTS[name], "project_name": name})
+    write_lock_files(project)
+    kinds = {"uv.lock": "uv", "Cargo.lock": "cargo", "package-lock.json": "npm"}
+    there = {
+        (kind, file.parent)
+        for file_name, kind in kinds.items()
+        for file in project.rglob(file_name)
+        if not {"node_modules", "target", ".venv"} & {*file.parts}
+    }
+    text = (project / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    actions, *packages = yaml.safe_load(text)["updates"]
+    assert actions["package-ecosystem"] == "github-actions"
+    looked_after = {
+        (update["package-ecosystem"], folder)
+        for update in packages
+        for pattern in update["directories"]
+        for folder in ([project] if pattern == "/" else project.glob(pattern.strip("/")))
+    }
+    # `parts/*` also finds a part in C++, which has no lock file of its own.
+    assert there <= looked_after
+    assert {kind for kind, _ in there} == {update["package-ecosystem"] for update in packages}
+    assert {update["target-branch"] for update in packages} == {
+        VARIANTS[name]["integration_branch"]
+    }
 
 
 @pytest.mark.parametrize(

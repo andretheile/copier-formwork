@@ -180,6 +180,36 @@ docker compose up --detach
 {%- endif %}
 {%- endif %}
 
+## Newer versions of the packages
+{% if git_host == 'github' %}
+Dependabot opens pull requests for them each week, as `.github/dependabot.yml` says. Before you merge one, look for a package that goes down: Dependabot may take one back to an old version so that another fits. To raise all of them yourself:
+{% else %}
+Nothing raises them by itself, so do it about once a month, in a merge request of its own:
+{% endif %}
+```bash
+{% if language == 'rust' -%}
+cargo update
+{% if frontend == 'vite' -%}
+npm --prefix web update
+npm --prefix e2e update
+{% endif -%}
+{% if worker == 'python' -%}
+for worker in workers/*/; do uv lock --upgrade --directory "$worker"; done
+{% endif -%}
+{% else -%}
+uv lock --upgrade
+{% if native in ['rust', 'both'] -%}
+for part in parts/*/Cargo.toml; do cargo update --manifest-path "$part"; done
+{% endif -%}
+{% if frontend == 'vite' -%}
+npm --prefix frontend update
+{% endif -%}
+{% endif -%}
+just check
+```
+
+Only lock files change. A version that {% if language == 'rust' %}`Cargo.toml`{% if frontend == 'vite' %} or `package.json`{% endif %}{% elif frontend == 'vite' %}`pyproject.toml` or `package.json`{% else %}`pyproject.toml`{% endif %} rules out has to be allowed there first.
+
 ## When a scan finds something
 
 `just scan`{% if images_to_scan %} looks through the files and `just scan-image` into the built image{% if images_to_scan > 1 %}s{% endif %}{% else %} looks through the files{% endif %}, with [Trivy](https://trivy.dev). CI does the same for each {% if git_host == 'github' %}pull request and every Monday{% else %}merge request. For a run every week, add one on GitLab under "Build > Pipeline schedules"{% endif %}. A finding does not block a merge: most became known after the code was written.
